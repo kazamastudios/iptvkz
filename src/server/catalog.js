@@ -908,17 +908,22 @@ async function checkM3uLink(url) {
 
 // Teste de velocidade dos servidores da mesma conta: um de cada vez (leve para a TV e para o provedor),
 // mede quanto cada um leva para responder ao login. Devolve na ordem da lista; "fastest" é o índice do melhor.
+// O painel respondeu com os dados da conta (login aceito, mesmo vencida ou bloqueada pelo provedor).
+const XTREAM_ANSWERED = new Set(['active', 'expiring', 'expired', 'banned', 'disabled']);
+
 async function speedTest(cfg) {
   const out = [];
   for (let server of serversOf(cfg)) {
     let t0 = Date.now();
     let r = await checkXtream({ server, username: cfg.username, password: cfg.password }, 8000);
-    if (r.state === 'offline') {
-      // talvez o endereço seja https (ou http) e foi digitado do outro jeito
+    if (r.state === 'offline' || r.state === 'blocked') {
+      // Fora do ar ou bloqueado pela rede: tenta o mesmo endereço no outro protocolo (http <-> https). Só troca se o
+      // painel responder de verdade com a conta; página de erro, certificado inválido ou bloqueio não valem, senão
+      // um http só lento virava um https que não funciona e o endereço digitado pela pessoa se perdia.
       const other = server.startsWith('https://') ? server.replace(/^https/, 'http') : server.replace(/^http/, 'https');
       t0 = Date.now();
       const r2 = await checkXtream({ server: other, username: cfg.username, password: cfg.password }, 8000);
-      if (r2.state !== 'offline') { server = other; r = r2; }
+      if (XTREAM_ANSWERED.has(r2.state)) { server = other; r = r2; }
     }
     const ok = ['active', 'expiring'].includes(r.state);
     if (!out.some((x) => x.server === server)) out.push({ server, state: r.state, ms: ok ? Date.now() - t0 : null });
