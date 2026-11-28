@@ -149,8 +149,38 @@ function mergeOne(groups, r) {
   }
 }
 
+// O provedor às vezes cadastra o mesmo título sem o começo: "Não Case! (2009)" além de "Se Beber, Não Case! (2009)".
+// Quando um nome é o final de outro, depois de vírgula ou dois-pontos, e os dois têm o mesmo ano, viram um item
+// só, com o título completo e as versões dos dois. Final de mais de um título (ambíguo) ou sem ano não junta.
+function joinTails(items) {
+  const byKey = new Map();
+  for (const it of items) byKey.set(norm(it.name), it);
+  const tails = new Map(); // chave do final -> item com o título completo (null: final de mais de um título)
+  for (const it of items) {
+    const re = /[,:]\s+/g;
+    let m;
+    while ((m = re.exec(it.name))) {
+      const key = norm(it.name.slice(m.index + m[0].length));
+      if (key.replace(/\b(19|20)\d{2}\b/g, '').trim().length < 4) continue; // só o ano, ou quase nada
+      tails.set(key, tails.has(key) && tails.get(key) !== it ? null : it);
+    }
+  }
+  const drop = new Set();
+  for (const [key, full] of tails) {
+    const part = full && byKey.get(key);
+    if (!part || part === full || drop.has(part) || drop.has(full)) continue;
+    if (!part.year || part.year !== full.year) continue;
+    for (const v of part.versions) addVersion(full.versions, { ...v });
+    if (!full.poster && part.poster) full.poster = part.poster;
+    if (!full.rating && part.rating) full.rating = part.rating;
+    if ((part.added || 0) > (full.added || 0)) full.added = part.added;
+    drop.add(part);
+  }
+  return drop.size ? items.filter((it) => !drop.has(it)) : items;
+}
+
 function closeMovies(groups) {
-  const items = [...groups.values()];
+  const items = joinTails([...groups.values()]);
   for (const it of items) sortVersions(it.versions);
   return items;
 }
@@ -682,7 +712,7 @@ async function buildFromXtream(list, { first, onSection, checkStop = () => {} } 
         if (!g.poster && s.cover) g.poster = s.cover;
         addVersion(g.versions, { label, xid: s.series_id, group });
       }
-      const series = [...seriesMap.values()];
+      const series = joinTails([...seriesMap.values()]);
       for (const s of series) sortVersions(s.versions);
       return { cats: cats(serCats), items: series };
     },
