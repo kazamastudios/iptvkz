@@ -456,8 +456,14 @@ function xtreamBase(server) {
 function serversOf(list) {
   const all = [list.server, ...(Array.isArray(list.servers) ? list.servers : [])].map((s) => String(s || '').trim()).filter(Boolean);
   // cada endereço passa pelo conserto (http errado, get.php, texto em volta); o que não der para ler fica como veio
-  return [...new Set(all.flatMap((s) => { const p = fixServers(s); return p.length ? p : [xtreamBase(s)]; }))];
+  const seen = new Set();
+  return all.flatMap((s) => { const p = fixServers(s); return p.length ? p : [xtreamBase(s)]; })
+    .filter((s) => { const k = serverKey(s); if (seen.has(k)) return false; seen.add(k); return true; });
 }
+
+// O mesmo servidor escrito de outro jeito (http ou https, maiúsculas, barra no fim): endereço, porta e caminho.
+// Igual ao serverKey da tela (views/lists.js).
+const serverKey = (s) => String(s || '').replace(/^https?:\/\//i, '').toLowerCase().replace(/\/+$/, '');
 
 // O mesmo conserto da tela (parseServers em views/lists.js): vários endereços num texto, http faltando ou
 // digitado errado (htp://, http:/, https//), barra no fim, link get.php inteiro.
@@ -478,7 +484,7 @@ function fixServers(text) {
     if (more !== undefined || !/^(localhost|\d{1,3}(\.\d{1,3}){3}|[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,})$/.test(host)) continue;
     if (port !== undefined && !/^\d{1,5}$/.test(port)) continue;
     const s = `${https ? 'https' : 'http'}://${hostPort}${path}`;
-    if (!out.includes(s)) out.push(s);
+    if (!out.some((x) => serverKey(x) === serverKey(s))) out.push(s);
   }
   return out;
 }
@@ -965,7 +971,21 @@ async function speedTest(cfg) {
 
 async function checkStatus(list) {
   let result;
-  if (list.type === 'xtream') result = await checkXtream({ server: list.server, username: list.username, password: list.password });
+  if (list.type === 'xtream') {
+    const all = serversOf(list);
+    result = await checkXtream({ server: all[0] || list.server, username: list.username, password: list.password });
+    // Principal fora do ar (ou bloqueado pela rede): se um reserva da mesma conta responder, a lista continua
+    // funcionando por ele, que passa a ser usado nas próximas consultas. "Fora do ar" só quando nenhum responde.
+    if ((result.state === 'offline' || result.state === 'blocked') && all.length > 1) {
+      const tries = await Promise.all(all.slice(1).map((server) => checkXtream({ server, username: list.username, password: list.password }, 8000)
+        .then((r) => ({ server, r }), () => ({ server, r: { state: 'offline' } }))));
+      const ok = tries.find((t) => XTREAM_ANSWERED.has(t.r.state));
+      if (ok) {
+        if (list.id) activeBase.set(list.id, ok.server);
+        result = { ...ok.r, via: ok.server, mainState: result.state };
+      }
+    }
+  }
   else if (list.source === 'file') result = { state: 'local' };
   else {
     const cfg = xtreamFromLink(list.url);
