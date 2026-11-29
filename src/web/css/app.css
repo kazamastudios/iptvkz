@@ -1566,6 +1566,14 @@ html:not(.tv):not(.kb-nav) .tv-ring { display: none; }
    (com a janela mais larga que a tela, ela deslizava para o lado quando o teclado abria) */
 .tabs { max-width: 100%; flex-wrap: wrap; }
 @media (max-width: 520px) { .tabs { border-radius: 16px; } .tabs button { padding: 8px 12px; } }
+/* PC e TV: as abas da janela (até cinco no Editar lista) ficam numa linha, mais compactas; se ainda faltar espaço,
+   rolam de lado (mouse, trackpad ou foco do controle) em vez de jogar uma aba sozinha para a linha de baixo.
+   No celular (até 760px) continua a grade 2x2. */
+@media (min-width: 761px) {
+  .modal .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .modal .tabs::-webkit-scrollbar { display: none; }
+  .modal .tabs button { flex: 0 0 auto; padding: 8px 12px; white-space: nowrap; }
+}
 
 /* Salvos: abas Minha lista | Favoritos no topo das duas telas, em todo aparelho */
 .saved-tabs { display: flex; }
