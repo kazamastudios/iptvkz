@@ -81,6 +81,18 @@ function splitVersion(name, group) {
 const VERSION_ORDER = ['Dublado', 'Dual áudio', 'Nacional', 'Legendado', 'Versão'];
 const kindOf = (label) => VERSION_ORDER.find((k) => label.startsWith(k)) || 'Versão';
 function sortVersions(vs) {
+  // Nas listas brasileiras só a legendada costuma vir marcada ("[L]", "Legendados"): ao lado de uma Legendado,
+  // a versão sem marcação é a dublada. Com outra versão já marcada como dublada, nacional ou dual, fica "Versão".
+  const kinds = vs.map((v) => kindOf(v.label));
+  if (kinds.includes('Legendado') && !kinds.some((k) => k === 'Dublado' || k === 'Dual áudio' || k === 'Nacional')) {
+    for (const v of vs) {
+      if (kindOf(v.label) !== 'Versão') continue;
+      const base = 'Dublado' + v.label.replace(/^Versão(?: \d+(?= |$))?/, '');
+      let label = base;
+      for (let n = 2; vs.some((x) => x !== v && x.label === label); n++) label = `${base} ${n}`;
+      v.label = label;
+    }
+  }
   vs.sort((a, b) => VERSION_ORDER.indexOf(kindOf(a.label)) - VERSION_ORDER.indexOf(kindOf(b.label)));
   // várias sem idioma: Versão 1, Versão 2... (o número segue a ordem da lista)
   const unknown = vs.filter((v) => v.label === 'Versão');
