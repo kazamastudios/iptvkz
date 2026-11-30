@@ -876,6 +876,15 @@ async function buildViaApi(list, xl, { first, onSection, checkStop, stamp }) {
   }
 }
 
+// Estado da lista quando nem deu para conectar: bloqueada pela rede (operadora, roteador), endereço que não existe
+// mais (domínio expirado), endereço que esta rede não acha (sem saber por quê) ou servidor fora do ar.
+function netState(err) {
+  if (err && err.blocked) return 'blocked';
+  if (err && err.gone) return 'gone';
+  if (err && err.unresolved) return 'notfound';
+  return 'offline';
+}
+
 async function checkXtream(cfg, timeout = STATUS_TIMEOUT) {
   const x = xtream(cfg);
   const q = `username=${encodeURIComponent(cfg.username || '')}&password=${encodeURIComponent(cfg.password || '')}`;
@@ -884,7 +893,7 @@ async function checkXtream(cfg, timeout = STATUS_TIMEOUT) {
     res = await fetchWithTimeout(`${x.base}/player_api.php?${q}`, {}, timeout);
   } catch (err) {
     // a rede (operadora) desviou o acesso ao endereço: não é o servidor que está fora do ar
-    return { state: err && err.blocked ? 'blocked' : 'offline' };
+    return { state: netState(err) };
   }
   // Muitos painéis respondem 401/403 quando a conta venceu ou foi bloqueada.
   if (res.status === 401 || res.status === 403) return { state: 'refused', http: res.status };
@@ -919,7 +928,7 @@ async function checkM3uLink(url) {
   try {
     res = await fetchWithTimeout(url, {}, STATUS_TIMEOUT);
   } catch (err) {
-    return { state: err && err.blocked ? 'blocked' : 'offline' };
+    return { state: netState(err) };
   }
   const stop = () => { try { res.body && res.body.cancel(); } catch {} };
   if (res.status === 401 || res.status === 403) { stop(); return { state: 'refused', http: res.status }; }
@@ -1135,7 +1144,14 @@ async function buildNow(list, { first, onSection, full = false, shouldStop, stam
         if (!firstErr) firstErr = e;
       }
     }
-    if (!data) { activeBase.delete(list.id); throw firstErr || new Error('Servidor não respondeu'); }
+    if (!data) {
+      activeBase.delete(list.id);
+      const err = firstErr || new Error('Servidor não respondeu');
+      // com reservas, todos foram tentados: a tela diz isso (o erro é o do primeiro, o servidor em uso)
+      const others = serversOf(list).length - 1;
+      if (others > 0) err.message += ` ${others === 1 ? 'O outro servidor desta conta também não funcionou' : `Os outros ${others} servidores desta conta também não funcionaram`} nesta rede.`;
+      throw err;
+    }
   } else if (list.source === 'file') {
     // Lê o arquivo do disco aos poucos, como no download: ler tudo de uma vez punha a lista inteira na memória
     // (com acentos, o dobro do tamanho do arquivo), e na TV LG o serviço do app tem só ~320 MB.
