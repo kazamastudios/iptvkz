@@ -1024,6 +1024,28 @@ test('preparo por trás: no celular só no Wi-Fi, e para quando o app volta a se
   }
 });
 
+test('versões: ao lado de uma Legendado, a sem marcação vira Dublado (e vem primeiro)', async () => {
+  const u = 'http://exemplo.invalid';
+  const text = ['#EXTM3U',
+    '#EXTINF:-1 group-title="Filmes Legendados",Filme A (2020)', `${u}/a-leg.mp4`,
+    '#EXTINF:-1 group-title="Filmes",Filme A (2020)', `${u}/a.mp4`,
+    '#EXTINF:-1 group-title="Filmes",Filme B [L]', `${u}/b-leg.mp4`,
+    '#EXTINF:-1 group-title="Filmes",Filme B', `${u}/b.mp4`,
+    '#EXTINF:-1 group-title="Filmes",Filme B 4K', `${u}/b-4k.mp4`,
+    '#EXTINF:-1 group-title="Filmes",Filme C [L]', `${u}/c-leg.mp4`,
+    '#EXTINF:-1 group-title="Filmes",Filme C [D]', `${u}/c-dub.mp4`,
+    '#EXTINF:-1 group-title="Filmes",Filme C', `${u}/c.mp4`,
+    '#EXTINF:-1 group-title="Filmes",Filme D', `${u}/d1.mp4`,
+    '#EXTINF:-1 group-title="Filmes",Filme D', `${u}/d2.mp4`,
+  ].join('\n');
+  const c = await buildFromM3U(text, { id: 'ver' });
+  const labels = (name) => c.movies.items.find((m) => m.name.startsWith(name)).versions.map((v) => v.label);
+  assert.deepStrictEqual(labels('Filme A'), ['Dublado', 'Legendado']);
+  assert.deepStrictEqual(labels('Filme B'), ['Dublado', 'Dublado 4K', 'Legendado']);
+  assert.deepStrictEqual(labels('Filme C'), ['Dublado', 'Legendado', 'Versão'], 'já tem Dublado marcado: a outra fica Versão');
+  assert.deepStrictEqual(labels('Filme D'), ['Versão 1', 'Versão 2'], 'sem Legendado, não dá para saber');
+});
+
 test('lista grande: 60 mil entradas montam em poucos segundos', async () => {
   const text = m3u(60000, 'http://exemplo.invalid');
   const t0 = Date.now();

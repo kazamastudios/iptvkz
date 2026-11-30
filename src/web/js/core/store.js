@@ -659,7 +659,7 @@ export function versionNames(versions) {
   const out = {};
   for (const v of versions || []) {
     const l = learned(v);
-    const m = v.label.match(/^Versão(?: \d+)?(.*)$/);
+    const m = v.label.match(/^Versão(?: \d+(?= |$))?(.*)$/); // "Versão 4K": o 4 é da qualidade, não um número
     out[v.label] = l && m ? (l.includes('+') ? 'Dual áudio' : l) + m[1] : v.label;
   }
   // dois com o mesmo nome (duas versões em português): volta o número para diferenciar

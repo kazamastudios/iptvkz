@@ -942,7 +942,18 @@ export function serieView(params, ctx) {
     return flat;
   }
 
-  const play = (seasonNum, epId, opts = {}) => playEpisode(serie, seasons, seasonNum, epId, { versionLabel, onClose: afterPlay, ...opts });
+  // Xtream: cada versão é outra série no servidor. Trocar pelo player carrega os episódios da outra versão
+  // (a página atrás também passa a mostrar ela) e devolve a lista, para o player achar o mesmo episódio.
+  const switchVersion = serieVersions ? async (l) => {
+    const info = await seriesDetail(serie, l);
+    versionLabel = l;
+    setSetting('versionPref', l);
+    apply(info);
+    return seasons;
+  } : null;
+  const play = (seasonNum, epId, opts = {}) => playEpisode(serie, seasons, seasonNum, epId, {
+    versionLabel, serieVersions, switchVersion, onClose: afterPlay, ...opts,
+  });
 
   // Ao sair do player: atualiza a lista e volta para o episódio em que parou.
   function afterPlay() {
@@ -1043,24 +1054,29 @@ export function serieView(params, ctx) {
     renderEps();
   }
 
+  // false: a versão não tem episódios
+  function apply(info) {
+    seasons = info.seasons || [];
+    for (const season of seasons) for (const ep of season.eps) ep.title = cleanEpisodeTitle(ep.title, serie.name, ep.num);
+    trailer = info.trailer || '';
+    d.fillMeta(info);
+    d.settleArt();
+    if (!seasons.some((s) => s.num === season)) season = seasons[0]?.num ?? null;
+    if (!seasons.length) {
+      renderVersions();
+      renderActs();
+      seasonsBar.replaceChildren();
+      epsEl.replaceChildren(h('div.empty', 'Nenhum episódio disponível.'));
+      return false;
+    }
+    renderAll();
+    return true;
+  }
+
   async function load() {
     epsEl.replaceChildren(...skEpisodes(5));
     try {
-      const info = await seriesDetail(serie, versionLabel);
-      seasons = info.seasons || [];
-      for (const season of seasons) for (const ep of season.eps) ep.title = cleanEpisodeTitle(ep.title, serie.name, ep.num);
-      trailer = info.trailer || '';
-      d.fillMeta(info);
-      d.settleArt();
-      if (!seasons.some((s) => s.num === season)) season = seasons[0]?.num ?? null;
-      if (!seasons.length) {
-        renderVersions();
-        renderActs();
-        seasonsBar.replaceChildren();
-        epsEl.replaceChildren(h('div.empty', 'Nenhum episódio disponível.'));
-        return;
-      }
-      renderAll();
+      if (!apply(await seriesDetail(serie, versionLabel))) return;
       if (autoplay) {
         autoplay = false;
         const go = d.acts.querySelector('.btn.primary');
