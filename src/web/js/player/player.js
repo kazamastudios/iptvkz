@@ -2,7 +2,8 @@
 // controla áudio, legenda (renderizada pelo app), qualidade e versão.
 import { h, ico, fmtTime, toast } from '../core/util.js';
 import { icon } from '../core/icons.js';
-import { flushSaves, S, C, setSetting, api, learnAudio, versionNames } from '../core/store.js';
+import { flushSaves, S, C, setSetting, api, learnAudio, versionNames, activeList, workingServers } from '../core/store.js';
+import { parseServers, serverKey } from '../views/lists.js';
 import { claimScreen, heartbeat, endScreen } from './sessions.js';
 import { readSubFile, cuesAt, subHtml } from './subs.js';
 import { TV, focusEl, syncFocus } from '../tv/tv.js';
@@ -123,6 +124,21 @@ const ROTATIONS = [[0, 'Normal'], [90, '90° para a direita'], [180, 'De cabeça
 // Tela do celular no vídeo: automática segue o formato do vídeo (vertical em pé, horizontal deitada)
 const SCREENS = [['auto', 'Automática (segue o vídeo)'], ['portrait', 'Em pé'], ['landscape', 'Deitada']];
 const phoneScreen = () => !TV.on && isTouch();
+
+// Servidores reservas da lista ativa (mesma conta em outros endereços): o link do vídeo começa pela base de um
+// deles; troca essa base pela de cada um dos outros. Lista sem reservas, ou link de outro lugar: nenhum.
+function otherServers(url) {
+  const list = activeList();
+  if (!list || list.type !== 'xtream') return [];
+  const all = parseServers([list.server, ...(list.servers || [])].join('\n'));
+  const key = serverKey(url);
+  const from = all.find((b) => key.startsWith(serverKey(b) + '/'));
+  return from ? all.filter((b) => b !== from).map((b) => [from, b]) : [];
+}
+function onServer(url, [from, to]) {
+  const rest = url.replace(/^https?:\/\//i, '').slice(serverKey(from).length);
+  return to.replace(/\/+$/, '') + rest;
+}
 
 export class Player {
   /**
@@ -296,6 +312,13 @@ export class Player {
     on('seeking', () => { this._seekAt = Date.now(); });
     on('waiting', () => { this._spin(true); this._netStall(true); if (this.hadFrame) this.stalls = (this.stalls || 0) + 1; });
     on('playing', () => {
+      // tocou por um servidor reserva: avisa uma vez e os próximos vídeos desta sessão já começam por ele
+      if (this.serverBase && !this.serverToast) {
+        this.serverToast = true;
+        const l = activeList();
+        if (l) workingServers.set(l.id, this.serverBase[1]);
+        toast(`Tocando pelo servidor ${this.serverBase[1].replace(/^https?:\/\//, '')}: o anterior não respondeu.`, 'info', 6000);
+      }
       this._spin(false);
       this._netStall(false);
       this.root.classList.remove('awaiting');
@@ -393,6 +416,16 @@ export class Player {
     this.hadFrame = false;
     this.attempts = 0;
     this.usingAlt = false;
+    this.serverAlts = null; // outros servidores da lista para este vídeo (calculado na primeira falha)
+    this.serverBase = null; // reserva em uso: [base do link, base do reserva]
+    // um reserva já funcionou nesta sessão: começa por ele (e o servidor do link volta a ser opção, no fim)
+    const l = activeList();
+    const w = l && workingServers.get(l.id);
+    if (w) {
+      const alts = otherServers(src.url);
+      const hit = alts.find(([, b]) => b === w);
+      if (hit) { this.serverBase = hit; this.serverToast = true; this.serverAlts = [...alts.filter((x) => x !== hit), [hit[0], hit[0]]]; }
+    }
     this.resumeAt = src.startAt || 0;
     this.subSource = null;
     this.subDelay = 0;
@@ -500,7 +533,7 @@ export class Player {
       return;
     }
     this._beat();
-    this._start(src.url);
+    this._start(this.currentUrl()); // já pelo servidor reserva que está funcionando, se houver
   }
 
   _beat() {
@@ -531,7 +564,8 @@ export class Player {
   }
 
   currentUrl() {
-    return this.usingAlt && this.src.alt ? this.src.alt : this.src.url;
+    const u = this.usingAlt && this.src.alt ? this.src.alt : this.src.url;
+    return this.serverBase ? onServer(u, this.serverBase) : u;
   }
 
   _teardown() {
@@ -777,8 +811,23 @@ export class Player {
       this.usingAlt = true;
       this.attempts = 0;
       this._tag('Tentando outro link do mesmo título...');
-      this._start(this.src.alt);
+      this._start(this.currentUrl());
       return;
+    }
+    // Lista com servidores reservas: o mesmo vídeo em cada um deles antes de mostrar o erro. Formato que o
+    // aparelho não toca não muda de um servidor para outro, então aí não tenta.
+    if (kind !== 'format') {
+      if (!this.serverAlts) this.serverAlts = otherServers(this.src.url);
+      const next = this.serverAlts.shift();
+      if (next) {
+        this.serverBase = next;
+        this.usingAlt = false;
+        this.attempts = 0;
+        this.serverToast = false;
+        this._tag(`Tentando outro servidor da lista (${next[1].replace(/^https?:\/\//, '')})...`);
+        this._start(this.currentUrl());
+        return;
+      }
     }
     this._teardown();
     this._spin(false);
@@ -842,7 +891,7 @@ export class Player {
     this._resetImage();
     this.attempts = 0;
     this.usingAlt = false;
-    this._start(this.src.url);
+    this._start(this.currentUrl());
   }
 
   _spin(on) {

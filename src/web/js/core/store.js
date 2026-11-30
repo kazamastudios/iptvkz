@@ -92,6 +92,10 @@ export function activeList() {
 let current = null;
 export const C = () => current;
 
+// Servidor reserva que está funcionando, por lista (o principal caiu): o status da lista e o player gravam aqui,
+// e os próximos vídeos já começam por ele, sem esperar o principal falhar de novo.
+export const workingServers = new Map();
+
 function indexSection(sec) {
   const byId = new Map();
   const byCat = new Map();

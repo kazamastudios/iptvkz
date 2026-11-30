@@ -288,8 +288,13 @@ export const canPhoneEdit = () => !isPhoneDevice();
 // Texto colado com um ou vários endereços (um por linha, ou separados por espaço, vírgula...). Conserta o que dá:
 // http faltando ou digitado errado (htp://, http:/, http;//), barra no fim, link get.php inteiro, maiúsculas.
 // Sem http ou https, fica http (o mais comum nos painéis); o teste de servidores tenta o outro se não responder.
-export function parseServers(text) {
+// O mesmo servidor escrito de outro jeito (http ou https, maiúsculas, barra no fim) é o mesmo: compara endereço,
+// porta e caminho. info.repeated conta os que vieram repetidos no texto e ficaram de fora.
+export const serverKey = (s) => String(s || '').replace(/^https?:\/\//i, '').toLowerCase().replace(/\/+$/, '');
+export function parseServers(text, info) {
   const out = [];
+  const seen = new Set();
+  let repeated = 0;
   for (const raw of String(text || '').split(/[\s,;|]+/)) {
     let t = raw.replace(/^[<("'[]+/, '').replace(/[>)"'\].,;:]+$/, '');
     if (!t) continue;
@@ -305,10 +310,14 @@ export function parseServers(text) {
     if (more !== undefined || !/^(localhost|\d{1,3}(\.\d{1,3}){3}|[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,})$/.test(host)) continue;
     if (port !== undefined && !/^\d{1,5}$/.test(port)) continue;
     const s = `${https ? 'https' : 'http'}://${hostPort}${path}`;
-    if (!out.includes(s)) out.push(s);
+    if (seen.has(serverKey(s))) { repeated++; continue; }
+    seen.add(serverKey(s));
+    out.push(s);
   }
+  if (info) info.repeated = repeated;
   return out;
 }
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // Resultado do teste de um servidor que não respondeu, em palavras: separa o servidor que caiu (fora do ar) do que a
 // rede deste aparelho bloqueia (em outra rede pode funcionar), do endereço que não existe mais e da conta recusada.
@@ -330,8 +339,9 @@ export const SERVER_FAIL = {
 // add: abre já com o campo de endereço aberto (vindo de "Adicionar outro servidor", nas telas de erro)
 export function openServers(list, onChanged, onClose, { add = false } = {}) {
   let main = parseServers(list.server)[0] || list.server;
-  let others = parseServers((list.servers || []).join('\n')).filter((s) => s !== main);
+  let others = parseServers((list.servers || []).join('\n')).filter((s) => serverKey(s) !== serverKey(main));
   const results = new Map(); // servidor -> { ms, state }
+  let testing = false;
   const short = (s) => String(s).replace(/^https?:\/\//, '');
   const err = h('div.error-box.hidden');
   const showErr = (msg, warn = false) => { err.textContent = msg; err.classList.toggle('hidden', !msg); err.classList.toggle('warn-box', !!warn); };
@@ -353,9 +363,17 @@ export function openServers(list, onChanged, onClose, { add = false } = {}) {
     if (changed) { toast(`Usando ${short(main)}`, 'ok'); onChanged && onChanged(list); }
   }
   function addFromInput() {
-    const got = parseServers(addInput.value).filter((s) => s !== main && !others.includes(s));
-    if (!got.length) return showErr(addInput.value.trim() ? 'Endereço não reconhecido. Ex.: http://servidor.com:8080' : '');
+    const info = {};
+    const parsed = parseServers(addInput.value, info);
+    const have = new Set([main, ...others].map(serverKey));
+    const got = parsed.filter((s) => !have.has(serverKey(s)));
+    const repeated = parsed.length - got.length + info.repeated;
+    if (!got.length) {
+      if (!parsed.length) return showErr(addInput.value.trim() ? 'Endereço não reconhecido. Ex.: http://servidor.com:8080' : '');
+      return showErr(parsed.length === 1 ? `${short(parsed[0])} já está nesta lista de servidores.` : 'Esses servidores já estão nesta lista.');
+    }
     showErr('');
+    if (repeated) toast(`${plural(repeated, 'endereço repetido ficou', 'endereços repetidos ficaram')} de fora`, 'info');
     others.push(...got);
     addInput.value = '';
     addBox.classList.add('hidden');
@@ -375,7 +393,8 @@ export function openServers(list, onChanged, onClose, { add = false } = {}) {
         i === 0 ? h('span.badge.onair', 'EM USO') : null,
         s === best ? h('span.badge.gold', 'mais rápido') : null,
         // bloqueado pela rede e endereço não encontrado em amarelo: o servidor pode estar funcionando (em outra rede)
-        r ? h('span.' + (r.ms == null ? (r.state === 'blocked' || r.state === 'notfound' ? 'warn' : 'bad') : r.ms < 800 ? 'good' : r.ms < 2000 ? 'warn' : 'bad'), r.ms == null ? SERVER_FAIL[r.state] || 'não respondeu' : `${r.ms} ms`) : null,
+        r ? h('span.' + (r.ms == null ? (r.state === 'blocked' || r.state === 'notfound' ? 'warn' : 'bad') : r.ms < 800 ? 'good' : r.ms < 2000 ? 'warn' : 'bad'), r.ms == null ? SERVER_FAIL[r.state] || 'não respondeu' : `${r.ms} ms`)
+          : testing ? h('span.faint', 'testando...') : null,
         i > 0 && !(r && r.ms == null) ? h('button.btn.small', { type: 'button', onclick: () => save(s) }, 'Usar este') : null,
         i > 0 ? h('button.icon-btn', {
           type: 'button',
@@ -391,6 +410,9 @@ export function openServers(list, onChanged, onClose, { add = false } = {}) {
       showErr('');
       testBtn.disabled = true;
       testBtn.replaceChildren(h('div.spinner.small'), 'Testando...');
+      testing = true;
+      results.clear();
+      render();
       try {
         const r = await api('/api/list-speed', { method: 'POST', body: JSON.stringify({ id: list.id, server: main, servers: others, username: list.username }) });
         results.clear();
@@ -413,22 +435,30 @@ export function openServers(list, onChanged, onClose, { add = false } = {}) {
       } catch (e2) {
         showErr(e2.message || String(e2));
       } finally {
+        testing = false;
+        render();
         testBtn.disabled = false;
-        testBtn.replaceChildren(ico('refresh'), 'Testar servidores');
+        testBtn.replaceChildren(ico('refresh'), 'Testar de novo');
+        // o botão desativado durante o teste perde o foco: no controle, ele voltava para a tela atrás da janela
+        if (win && !win.el.contains(document.activeElement)) focusEl(testBtn);
       }
     },
   }, ico('refresh'), 'Testar servidores');
 
   render();
-  modal(`Servidores · ${list.name}`, h('div',
+  const win = modal(`Servidores · ${list.name}`, h('div',
     h('p.muted', { style: { margin: '0 0 12px' } }, 'Endereços da mesma conta (mesmo usuário e senha). O primeiro é o que está em uso; se ele cair, o app usa o próximo.'),
     err, rowsBox, addBox,
     h('div.row.servers-acts', { style: { gap: '8px', marginTop: '4px' } }, testBtn, addBtn)), { wide: true, onClose });
-  if (add) {
-    // o campo aberto e em foco (na TV, o OK abre o teclado; no celular, o toque)
-    addBox.classList.remove('hidden');
-    setTimeout(() => focusEl(addInput), 50);
-  } else setTimeout(() => focusEl(testBtn), 50);
+  // já abre testando: quem está funcionando aparece sem precisar clicar. Vindo de "Adicionar outro servidor" (telas de
+  // erro), o campo de endereço já abre e fica com o foco (na TV, o OK abre o teclado; no celular, o toque).
+  setTimeout(() => {
+    if (S.lists.some((l) => l.id === list.id)) testBtn.click();
+    if (add) {
+      addBox.classList.remove('hidden');
+      focusEl(addInput);
+    } else focusEl(testBtn);
+  }, 50);
 }
 
 // Link digitado ou colado: sem http (o mais comum nos provedores) ganha http://; espaços e aspas em volta saem.
@@ -464,6 +494,33 @@ function xtreamFromUrl(url) {
     }
   } catch {}
   return null;
+}
+
+// Vários endereços colados no Servidor: mostra o que foi reconhecido e deixa escolher o principal (o primeiro vem
+// marcado); os outros ficam de reserva, e o app troca para eles se o principal cair. Devolve a ordem final
+// (principal primeiro) ou null se cancelar. Mouse, toque e controle: cada endereço é um botão.
+function confirmServers(found, repeated = 0) {
+  return new Promise((resolve) => {
+    let chosen = found[0];
+    let done = false;
+    const short = (s) => s.replace(/^https?:\/\//, '');
+    const box = h('div.server-picks');
+    const paint = () => box.replaceChildren(...found.map((s) => h('button.server-pick' + (s === chosen ? '.on' : ''), {
+      type: 'button',
+      onclick: () => { chosen = s; paint(); },
+    }, h('span.server-dot'), h('span.server-host', short(s)), s === chosen ? h('span.badge', 'Principal') : h('span.faint', 'Reserva'))));
+    paint();
+    const finish = (v) => { if (done) return; done = true; m.close(); resolve(v); };
+    const m = modal('Servidores encontrados', [
+      h('p.muted', `Reconhecemos ${found.length} endereços da mesma conta. Escolha o principal; os outros ficam de reserva, e o app troca para eles se o principal cair.`),
+      repeated ? h('p.muted', `${plural(repeated, 'endereço repetido ficou', 'endereços repetidos ficaram')} de fora (o mesmo servidor escrito de outro jeito).`) : null,
+      box,
+      h('div.form-actions',
+        h('button.btn.ghost', { type: 'button', onclick: () => finish(null) }, 'Cancelar'),
+        h('button.btn.primary', { type: 'button', onclick: () => finish([chosen, ...found.filter((s) => s !== chosen)]) }, 'Usar estes servidores')),
+    ], { onClose: () => finish(null) });
+    if (TV.on) setTimeout(() => focusEl(m.el.querySelector('.server-pick.on')), 60);
+  });
 }
 
 // Identidade da lista: mesma conta no mesmo servidor é a mesma lista, seja qual for o nome
@@ -502,7 +559,7 @@ export function openListForm(existing, onSaved, onDelete, { onRefresh } = {}) {
   // (vários endereços colados no Servidor, ou o campo do celular), e mantém os que a lista já tinha.
   const reserves = parseServers((ex.servers || []).join('\n'));
   const mainServer = () => parseServers(server.value)[0] || server.value.trim();
-  const serverLines = () => reserves.filter((s) => s !== mainServer());
+  const serverLines = () => reserves.filter((s) => serverKey(s) !== serverKey(mainServer()));
   const user = h('input.input', { value: ex.username || '', autocomplete: 'off' });
   const pass = h('input.input', { value: ex.password || '', type: 'password', autocomplete: 'new-password' });
   const showPass = h('button.icon-btn', { type: 'button', title: 'Mostrar senha', onclick: () => { pass.type = pass.type === 'password' ? 'text' : 'password'; } }, ico('eye'));
@@ -562,56 +619,99 @@ export function openListForm(existing, onSaved, onDelete, { onRefresh } = {}) {
         }, 'Usar como Xtream'));
     }
   });
-  server.addEventListener('change', () => {
+  // Vários links de uma vez (colados ou digitados): confirma os servidores numa janela e segue para o login.
+  // Um link get.php no meio já traz usuário e senha.
+  let asking = false;
+  async function askServers(text) {
+    const info = {};
+    const many = parseServers(text, info);
+    if (asking) return false;
+    // o mesmo endereço colado mais de uma vez: um só, sem janela
+    if (many.length === 1 && info.repeated) {
+      server.value = many[0];
+      toast(`${plural(info.repeated, 'endereço repetido ficou', 'endereços repetidos ficaram')} de fora`, 'info');
+      paintReserves();
+      return true;
+    }
+    if (many.length < 2) return false;
+    asking = true;
+    const creds = String(text).split(/[\s,;|]+/).map((t) => xtreamFromUrl(t.replace(/^[<("'[]+|[>)"'\].,;:]+$/g, ''))).find(Boolean);
+    const order = await confirmServers(many, info.repeated);
+    asking = false;
+    if (!order) { if (parseServers(server.value).length > 1) server.value = ''; return true; }
+    server.value = order[0];
+    reserves.splice(0, reserves.length, ...order.slice(1));
+    if (creds && !user.value) { user.value = creds.username; pass.value = creds.password; }
+    paintReserves();
+    setTimeout(() => focusEl(!user.value ? user : !pass.value ? pass : name), 60);
+    return true;
+  }
+  server.addEventListener('paste', (e) => {
+    const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+    const info = {};
+    const many = parseServers(text, info);
+    if (many.length < 2 && !(many.length === 1 && info.repeated)) return;
+    e.preventDefault();
+    askServers(text);
+  });
+  server.addEventListener('change', async () => {
+    if (await askServers(server.value)) return;
     const many = parseServers(server.value);
-    const x = many.length > 1 ? null : xtreamFromUrl(server.value);
+    const x = xtreamFromUrl(server.value);
     if (x) {
       server.value = x.server;
       user.value = x.username;
       pass.value = x.password;
     } else if (many.length) setServers(many[0], many.slice(1));
+    paintReserves();
   });
 
   const field = (label, input, hint) => h('div.field', h('label', label), input, hint ? h('div.hint', hint) : null);
 
+  // Abaixo do Servidor: quantos de reserva vieram junto (some quando não há nenhum)
+  const serverHint = h('div.hint');
+  const SERVER_TIP = 'Endereço com porta, como o provedor informou. Pode colar o link get.php inteiro, ou vários endereços de uma vez.';
+  function paintReserves() {
+    const extra = serverLines();
+    serverHint.textContent = extra.length
+      ? `Mais ${extra.length} ${extra.length === 1 ? 'servidor' : 'servidores'} de reserva: ${extra.map((s) => s.replace(/^https?:\/\//, '')).join(', ')}.`
+      : SERVER_TIP;
+  }
+  paintReserves();
   const setServers = (main, extra) => {
     if (main) server.value = main;
-    for (const x of extra || []) if (x !== mainServer() && !reserves.includes(x)) reserves.push(x);
+    for (const x of extra || []) if (serverKey(x) !== serverKey(mainServer()) && !reserves.some((r) => serverKey(r) === serverKey(x))) reserves.push(x);
+    paintReserves();
   };
-  // Editar uma lista Xtream: o servidor vira um seletor com os da conta (o em uso marcado), e a última opção,
-  // "Adicionar servidor", abre a tela de Servidores
-  const serverSel = existing && ex.type === 'xtream' ? h('select.input') : null;
-  const fillSel = () => {
-    const main = mainServer();
-    serverSel.replaceChildren(...[main, ...serverLines()].map((s) => h('option', { value: s, selected: s === main }, s.replace(/^https?:\/\//, ''))),
-      h('option', { value: '__add' }, '+ Adicionar servidor…'));
+  // Editar uma lista Xtream: mostra o servidor em uso e um botão que abre a janela de Servidores, que já testa
+  // todos ao abrir (dá para ver quem funciona, trocar o em uso e adicionar mais).
+  const editServers = existing && ex.type === 'xtream';
+  const serversBtn = editServers ? h('button.btn', { type: 'button' }) : null;
+  const paintServersBtn = () => {
+    const n = 1 + serverLines().length;
+    serversBtn.replaceChildren(ico('server'), n > 1 ? `Ver e adicionar servidores (${n})` : 'Adicionar servidores');
   };
-  if (serverSel) {
-    fillSel();
-    serverSel.addEventListener('change', () => {
-      const old = mainServer();
-      if (serverSel.value === '__add') {
-        fillSel(); // volta a mostrar o em uso
-        const live = S.lists.find((l) => l.id === ex.id) || ex;
-        openServers({ ...live, server: old, servers: serverLines() }, null, () => {
-          const now = S.lists.find((l) => l.id === ex.id);
-          if (now) {
-            server.value = now.server;
-            reserves.splice(0, reserves.length, ...parseServers((now.servers || []).join('\n')));
-          }
-          fillSel();
-          setTimeout(() => focusEl(serverSel), 50);
-        });
-        return;
-      }
-      if (!reserves.includes(old)) reserves.push(old);
-      server.value = serverSel.value;
+  if (editServers) {
+    server.readOnly = true;
+    paintServersBtn();
+    serversBtn.addEventListener('click', () => {
+      const live = S.lists.find((l) => l.id === ex.id) || ex;
+      openServers({ ...live, server: mainServer(), servers: serverLines() }, null, () => {
+        const now = S.lists.find((l) => l.id === ex.id);
+        if (now) {
+          server.value = now.server;
+          reserves.splice(0, reserves.length, ...parseServers((now.servers || []).join('\n')));
+        }
+        paintServersBtn();
+        setTimeout(() => focusEl(serversBtn), 50);
+      });
     });
   }
   const panes = {
     xtream: h('div',
-      serverSel ? field('Servidor', serverSel, 'O que está em uso. Escolha outro para trocar, ou “Adicionar servidor” para incluir mais.')
-        : field('Servidor', server, 'Endereço com porta, como o provedor informou. Pode colar o link get.php inteiro.'),
+      editServers ? h('div.field', h('label', 'Servidor em uso'), h('div.row.server-row', server, serversBtn),
+        h('div.hint', 'Para ver quais servidores estão funcionando, trocar o em uso ou incluir mais, abra os servidores.'))
+        : h('div.field', h('label', 'Servidor'), server, serverHint),
       h('div.row.cred-row', field('Usuário', user), h('div.field', h('label', 'Senha'), h('div.row', { style: { gap: '4px' } }, pass, showPass)))),
     url: h('div', field('Link da lista (M3U/M3U8)', url), xtHint),
     file: h('div', h('div.field', h('label', 'Arquivo da lista'),

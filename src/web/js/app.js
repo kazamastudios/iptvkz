@@ -5,7 +5,7 @@ import { TV, KB, setKbNav, detectTv, applyTv, move, DIRS, focusFirst, focusEl, i
 import { icon } from './core/icons.js';
 import {
   S, C, api, favItems, laterItems, watchHistory, loadState, loadCatalog, clearCatalog, catalogStatus, activeList, saveNow, save, flushSaves, setSetting, buildLabel,
-  sectionsLoaded, sectionsReady, onSection,
+  sectionsLoaded, sectionsReady, onSection, workingServers,
 } from './core/store.js';
 import { liveView } from './views/live.js';
 import { vodHome, movieView, serieView } from './views/vod.js';
@@ -16,7 +16,7 @@ import { startLifeline } from './core/lifeline.js';
 import { guideView } from './views/guide.js';
 import { searchView } from './views/search.js';
 import { settingsView } from './views/settings.js';
-import { openListForm, openListPhone, welcomeView, openServers, parseServers } from './views/lists.js';
+import { openListForm, openListPhone, welcomeView, openServers, parseServers, serverKey } from './views/lists.js';
 import { overlayKey, isOverlayOpen } from './views/vodplayer.js';
 import { ensureTerms, termsAccepted } from './views/terms.js';
 import { reportButton } from './views/report.js';
@@ -425,7 +425,16 @@ async function checkListStatus() {
     else { current = null; route(); }
   }
   if (data.state === 'offline' && net.state === 'online') suggestServer(list);
+  // principal fora do ar, funcionando por um reserva: o player já começa por ele, e avisa uma vez por servidor.
+  // O principal voltou: os vídeos voltam a abrir por ele.
+  if (data.via) workingServers.set(list.id, data.via);
+  else if (['active', 'expiring'].includes(data.state)) workingServers.delete(list.id);
+  if (data.via && !viaShown.has(`${list.id}|${data.via}`)) {
+    viaShown.add(`${list.id}|${data.via}`);
+    toast(`O servidor principal de “${list.name}” não respondeu. Usando ${String(data.via).replace(/^https?:\/\//, '')}.`, 'info', 9000);
+  }
 }
+const viaShown = new Set();
 
 // ---------- status das outras listas ----------
 // Além da lista da tela (a cada 2 min), as outras são verificadas por trás, uma de cada vez e bem mais espaçado:
@@ -726,7 +735,7 @@ function otherAddressButton(list, cls = '') {
 function serverPicker(list) {
   if (!list || list.type !== 'xtream') return null;
   const main = parseServers(list.server)[0] || list.server;
-  const others = parseServers((list.servers || []).join('\n')).filter((s) => s !== main);
+  const others = parseServers((list.servers || []).join('\n')).filter((s) => serverKey(s) !== serverKey(main));
   if (!others.length) return null;
   const short = (s) => String(s).replace(/^https?:\/\//, '');
   const use = async (server) => {
