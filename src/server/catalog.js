@@ -149,8 +149,38 @@ function mergeOne(groups, r) {
   }
 }
 
+// O provedor às vezes cadastra o mesmo título sem o começo: "Não Case! (2009)" além de "Se Beber, Não Case! (2009)".
+// Quando um nome é o final de outro, depois de vírgula ou dois-pontos, e os dois têm o mesmo ano, viram um item
+// só, com o título completo e as versões dos dois. Final de mais de um título (ambíguo) ou sem ano não junta.
+function joinTails(items) {
+  const byKey = new Map();
+  for (const it of items) byKey.set(norm(it.name), it);
+  const tails = new Map(); // chave do final -> item com o título completo (null: final de mais de um título)
+  for (const it of items) {
+    const re = /[,:]\s+/g;
+    let m;
+    while ((m = re.exec(it.name))) {
+      const key = norm(it.name.slice(m.index + m[0].length));
+      if (key.replace(/\b(19|20)\d{2}\b/g, '').trim().length < 4) continue; // só o ano, ou quase nada
+      tails.set(key, tails.has(key) && tails.get(key) !== it ? null : it);
+    }
+  }
+  const drop = new Set();
+  for (const [key, full] of tails) {
+    const part = full && byKey.get(key);
+    if (!part || part === full || drop.has(part) || drop.has(full)) continue;
+    if (!part.year || part.year !== full.year) continue;
+    for (const v of part.versions) addVersion(full.versions, { ...v });
+    if (!full.poster && part.poster) full.poster = part.poster;
+    if (!full.rating && part.rating) full.rating = part.rating;
+    if ((part.added || 0) > (full.added || 0)) full.added = part.added;
+    drop.add(part);
+  }
+  return drop.size ? items.filter((it) => !drop.has(it)) : items;
+}
+
 function closeMovies(groups) {
-  const items = [...groups.values()];
+  const items = joinTails([...groups.values()]);
   for (const it of items) sortVersions(it.versions);
   return items;
 }
@@ -426,8 +456,14 @@ function xtreamBase(server) {
 function serversOf(list) {
   const all = [list.server, ...(Array.isArray(list.servers) ? list.servers : [])].map((s) => String(s || '').trim()).filter(Boolean);
   // cada endereço passa pelo conserto (http errado, get.php, texto em volta); o que não der para ler fica como veio
-  return [...new Set(all.flatMap((s) => { const p = fixServers(s); return p.length ? p : [xtreamBase(s)]; }))];
+  const seen = new Set();
+  return all.flatMap((s) => { const p = fixServers(s); return p.length ? p : [xtreamBase(s)]; })
+    .filter((s) => { const k = serverKey(s); if (seen.has(k)) return false; seen.add(k); return true; });
 }
+
+// O mesmo servidor escrito de outro jeito (http ou https, maiúsculas, barra no fim): endereço, porta e caminho.
+// Igual ao serverKey da tela (views/lists.js).
+const serverKey = (s) => String(s || '').replace(/^https?:\/\//i, '').toLowerCase().replace(/\/+$/, '');
 
 // O mesmo conserto da tela (parseServers em views/lists.js): vários endereços num texto, http faltando ou
 // digitado errado (htp://, http:/, https//), barra no fim, link get.php inteiro.
@@ -448,7 +484,7 @@ function fixServers(text) {
     if (more !== undefined || !/^(localhost|\d{1,3}(\.\d{1,3}){3}|[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,})$/.test(host)) continue;
     if (port !== undefined && !/^\d{1,5}$/.test(port)) continue;
     const s = `${https ? 'https' : 'http'}://${hostPort}${path}`;
-    if (!out.includes(s)) out.push(s);
+    if (!out.some((x) => serverKey(x) === serverKey(s))) out.push(s);
   }
   return out;
 }
@@ -682,7 +718,7 @@ async function buildFromXtream(list, { first, onSection, checkStop = () => {} } 
         if (!g.poster && s.cover) g.poster = s.cover;
         addVersion(g.versions, { label, xid: s.series_id, group });
       }
-      const series = [...seriesMap.values()];
+      const series = joinTails([...seriesMap.values()]);
       for (const s of series) sortVersions(s.versions);
       return { cats: cats(serCats), items: series };
     },
@@ -840,6 +876,15 @@ async function buildViaApi(list, xl, { first, onSection, checkStop, stamp }) {
   }
 }
 
+// Estado da lista quando nem deu para conectar: bloqueada pela rede (operadora, roteador), endereço que não existe
+// mais (domínio expirado), endereço que esta rede não acha (sem saber por quê) ou servidor fora do ar.
+function netState(err) {
+  if (err && err.blocked) return 'blocked';
+  if (err && err.gone) return 'gone';
+  if (err && err.unresolved) return 'notfound';
+  return 'offline';
+}
+
 async function checkXtream(cfg, timeout = STATUS_TIMEOUT) {
   const x = xtream(cfg);
   const q = `username=${encodeURIComponent(cfg.username || '')}&password=${encodeURIComponent(cfg.password || '')}`;
@@ -848,7 +893,7 @@ async function checkXtream(cfg, timeout = STATUS_TIMEOUT) {
     res = await fetchWithTimeout(`${x.base}/player_api.php?${q}`, {}, timeout);
   } catch (err) {
     // a rede (operadora) desviou o acesso ao endereço: não é o servidor que está fora do ar
-    return { state: err && err.blocked ? 'blocked' : 'offline' };
+    return { state: netState(err) };
   }
   // Muitos painéis respondem 401/403 quando a conta venceu ou foi bloqueada.
   if (res.status === 401 || res.status === 403) return { state: 'refused', http: res.status };
@@ -883,7 +928,7 @@ async function checkM3uLink(url) {
   try {
     res = await fetchWithTimeout(url, {}, STATUS_TIMEOUT);
   } catch (err) {
-    return { state: err && err.blocked ? 'blocked' : 'offline' };
+    return { state: netState(err) };
   }
   const stop = () => { try { res.body && res.body.cancel(); } catch {} };
   if (res.status === 401 || res.status === 403) { stop(); return { state: 'refused', http: res.status }; }
@@ -908,17 +953,22 @@ async function checkM3uLink(url) {
 
 // Teste de velocidade dos servidores da mesma conta: um de cada vez (leve para a TV e para o provedor),
 // mede quanto cada um leva para responder ao login. Devolve na ordem da lista; "fastest" é o índice do melhor.
+// O painel respondeu com os dados da conta (login aceito, mesmo vencida ou bloqueada pelo provedor).
+const XTREAM_ANSWERED = new Set(['active', 'expiring', 'expired', 'banned', 'disabled']);
+
 async function speedTest(cfg) {
   const out = [];
   for (let server of serversOf(cfg)) {
     let t0 = Date.now();
     let r = await checkXtream({ server, username: cfg.username, password: cfg.password }, 8000);
-    if (r.state === 'offline') {
-      // talvez o endereço seja https (ou http) e foi digitado do outro jeito
+    if (r.state === 'offline' || r.state === 'blocked') {
+      // Fora do ar ou bloqueado pela rede: tenta o mesmo endereço no outro protocolo (http <-> https). Só troca se o
+      // painel responder de verdade com a conta; página de erro, certificado inválido ou bloqueio não valem, senão
+      // um http só lento virava um https que não funciona e o endereço digitado pela pessoa se perdia.
       const other = server.startsWith('https://') ? server.replace(/^https/, 'http') : server.replace(/^http/, 'https');
       t0 = Date.now();
       const r2 = await checkXtream({ server: other, username: cfg.username, password: cfg.password }, 8000);
-      if (r2.state !== 'offline') { server = other; r = r2; }
+      if (XTREAM_ANSWERED.has(r2.state)) { server = other; r = r2; }
     }
     const ok = ['active', 'expiring'].includes(r.state);
     if (!out.some((x) => x.server === server)) out.push({ server, state: r.state, ms: ok ? Date.now() - t0 : null });
@@ -930,7 +980,21 @@ async function speedTest(cfg) {
 
 async function checkStatus(list) {
   let result;
-  if (list.type === 'xtream') result = await checkXtream({ server: list.server, username: list.username, password: list.password });
+  if (list.type === 'xtream') {
+    const all = serversOf(list);
+    result = await checkXtream({ server: all[0] || list.server, username: list.username, password: list.password });
+    // Principal fora do ar (ou bloqueado pela rede): se um reserva da mesma conta responder, a lista continua
+    // funcionando por ele, que passa a ser usado nas próximas consultas. "Fora do ar" só quando nenhum responde.
+    if ((result.state === 'offline' || result.state === 'blocked') && all.length > 1) {
+      const tries = await Promise.all(all.slice(1).map((server) => checkXtream({ server, username: list.username, password: list.password }, 8000)
+        .then((r) => ({ server, r }), () => ({ server, r: { state: 'offline' } }))));
+      const ok = tries.find((t) => XTREAM_ANSWERED.has(t.r.state));
+      if (ok) {
+        if (list.id) activeBase.set(list.id, ok.server);
+        result = { ...ok.r, via: ok.server, mainState: result.state };
+      }
+    }
+  }
   else if (list.source === 'file') result = { state: 'local' };
   else {
     const cfg = xtreamFromLink(list.url);
@@ -1080,7 +1144,14 @@ async function buildNow(list, { first, onSection, full = false, shouldStop, stam
         if (!firstErr) firstErr = e;
       }
     }
-    if (!data) { activeBase.delete(list.id); throw firstErr || new Error('Servidor não respondeu'); }
+    if (!data) {
+      activeBase.delete(list.id);
+      const err = firstErr || new Error('Servidor não respondeu');
+      // com reservas, todos foram tentados: a tela diz isso (o erro é o do primeiro, o servidor em uso)
+      const others = serversOf(list).length - 1;
+      if (others > 0) err.message += ` ${others === 1 ? 'O outro servidor desta conta também não funcionou' : `Os outros ${others} servidores desta conta também não funcionaram`} nesta rede.`;
+      throw err;
+    }
   } else if (list.source === 'file') {
     // Lê o arquivo do disco aos poucos, como no download: ler tudo de uma vez punha a lista inteira na memória
     // (com acentos, o dobro do tamanho do arquivo), e na TV LG o serviço do app tem só ~320 MB.

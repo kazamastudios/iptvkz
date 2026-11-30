@@ -306,6 +306,8 @@ input, select, textarea { font: inherit; color: inherit; }
 .terms p { margin: 0 0 6px; }
 .tv .terms:focus { box-shadow: 0 0 0 2px var(--accent); }
 .error-box { background: var(--bad-bg-2); border: 1px solid var(--bad-line-2); color: var(--bad-text); padding: 10px 14px; border-radius: var(--radius-sm); margin-bottom: 14px; }
+/* aviso, não erro (ex.: servidor bloqueado pela rede, que pode funcionar em outra rede) */
+.error-box.warn-box { background: rgba(255, 181, 71, .12); border-color: rgba(255, 181, 71, .45); color: var(--warn-text); }
 
 .tabs { display: flex; gap: 6px; padding: 4px; background: var(--bg-2); border-radius: 999px; border: 1px solid var(--line); margin-bottom: 18px; width: fit-content; }
 .tabs button { border: 0; background: none; padding: 8px 16px; border-radius: 999px; cursor: pointer; color: var(--muted); display: flex; gap: 8px; align-items: center; font-weight: 500; }
@@ -1554,6 +1556,20 @@ html:not(.tv):not(.kb-nav) .tv-ring { display: none; }
 
 /* Teste de velocidade dos servidores (Editar lista) */
 .speed-box { display: grid; gap: 6px; margin-bottom: 12px; }
+/* Editar: servidor em uso (só leitura) e o botão que abre a janela de Servidores; no celular, um embaixo do outro */
+.server-row { gap: 8px; align-items: stretch; }
+.server-row .input { flex: 1; min-width: 0; }
+.server-row .btn { flex: none; white-space: nowrap; }
+@media (max-width: 520px) { .server-row { flex-direction: column; } }
+/* Servidores encontrados (vários links colados): cada endereço é um botão; o principal fica marcado.
+   Mouse (hover), toque e foco do controle mostram o mesmo destaque. */
+.server-picks { display: grid; gap: 6px; margin: 4px 0 16px; }
+.server-pick { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.server-pick .server-host { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.server-pick .server-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--muted); }
+.server-pick.on { border-color: var(--accent); background: var(--accent-soft); }
+.server-pick.on .server-dot { border-color: var(--accent); background: var(--accent); }
+.server-pick:hover, .server-pick.tv-focus, .server-pick:focus-visible { border-color: var(--accent); outline: none; }
 .speed-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; background: var(--surface-2, rgba(var(--wash-rgb), .04)); }
 .speed-row.best { outline: 1px solid var(--accent); }
 .speed-host { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1566,6 +1582,14 @@ html:not(.tv):not(.kb-nav) .tv-ring { display: none; }
    (com a janela mais larga que a tela, ela deslizava para o lado quando o teclado abria) */
 .tabs { max-width: 100%; flex-wrap: wrap; }
 @media (max-width: 520px) { .tabs { border-radius: 16px; } .tabs button { padding: 8px 12px; } }
+/* PC e TV: as abas da janela (até cinco no Editar lista) ficam numa linha, mais compactas; se ainda faltar espaço,
+   rolam de lado (mouse, trackpad ou foco do controle) em vez de jogar uma aba sozinha para a linha de baixo.
+   No celular (até 760px) continua a grade 2x2. */
+@media (min-width: 761px) {
+  .modal .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .modal .tabs::-webkit-scrollbar { display: none; }
+  .modal .tabs button { flex: 0 0 auto; padding: 8px 12px; white-space: nowrap; }
+}
 
 /* Salvos: abas Minha lista | Favoritos no topo das duas telas, em todo aparelho */
 .saved-tabs { display: flex; }
