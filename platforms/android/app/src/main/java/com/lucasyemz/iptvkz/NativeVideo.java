@@ -353,6 +353,10 @@ final class NativeVideo implements Player.Listener {
         for (int g = 0; g < groups.size(); g++) {
             Tracks.Group group = groups.get(g);
             int type = group.getType();
+            // vídeo que o aparelho não abre: a faixa existe, mas nenhuma foi escolhida (toca só o som)
+            if (type == C.TRACK_TYPE_VIDEO && !group.isSelected() && group.length > 0) {
+                playing.put("videoOff", String.valueOf(group.getTrackFormat(0).sampleMimeType));
+            }
             for (int i = 0; i < group.length; i++) {
                 if (!group.isTrackSelected(i)) continue;
                 Format f = group.getTrackFormat(i);

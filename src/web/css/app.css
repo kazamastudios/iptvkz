@@ -1525,9 +1525,14 @@ html:not(.tv):not(.kb-nav) .tv-ring { display: none; }
 }
 
 /* ---------- ao vivo só com áudio ---------- */
-.no-image { position: absolute; top: 50%; left: 50%; z-index: 3; width: 80%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
+.no-image { position: absolute; top: 50%; left: 50%; z-index: 3; width: 80%; max-width: 560px; transform: translate(-50%, -50%); padding: 18px 44px 18px 22px; border-radius: 14px; background: rgba(12, 12, 16, .88); text-align: center; pointer-events: none; animation: fade-in .2s ease-out; }
 .no-image b { display: block; font: 600 20px var(--font-display); }
 .no-image span { display: block; margin-top: 6px; color: var(--muted); }
+/* X: mouse e toque. Na TV o aviso some sozinho (12 s) ou quando a imagem volta. */
+.no-image-x { position: absolute; top: 6px; right: 6px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer; pointer-events: auto; }
+.no-image-x:hover { color: var(--text); background: rgba(255, 255, 255, .1); }
+html.tv .no-image-x { display: none; }
+@keyframes fade-in { from { opacity: 0; } }
 
 /* ---------- QR Code para adicionar lista pelo celular ---------- */
 .pair-box { display: flex; align-items: center; margin-bottom: 16px; padding: 12px; border-radius: 12px; background: var(--card); }
