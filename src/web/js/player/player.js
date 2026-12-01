@@ -258,7 +258,13 @@ export class Player {
     // Aviso discreto no canto dizendo o que está acontecendo (servidor da lista lento, reconectando, sem internet),
     // para a espera não parecer defeito do player. Some quando o vídeo volta a fluir.
     this.netTag = h('div.net-tag.hidden', h('i'), h('span', ''));
-    this.noImageEl = h('div.no-image.hidden', h('b', 'Este canal está sem imagem neste aparelho'), h('span', 'O áudio continua tocando.'));
+    // Som sem imagem: aviso com X; some sozinho depois de alguns segundos (na TV, sem precisar do controle)
+    // e na hora, se a imagem voltar.
+    this.noImageTitle = h('b');
+    this.noImageText = h('span');
+    this.noImageEl = h('div.no-image.hidden', { role: 'status' },
+      h('button.no-image-x', { title: 'Fechar aviso', 'aria-label': 'Fechar aviso', tabindex: '-1', onclick: (e) => { e.stopPropagation(); this._hideNoImage(); } }, '×'),
+      this.noImageTitle, this.noImageText);
     this.root = h('div.player.ctrl-visible', this.video, this.subsEl, h('div.shade'), this.netTag, this.noImageEl, this.cover, this.top, this.center, this.flashEl, this.ppEl, this.bottom, this.menu, this.errorEl);
     this.root._player = this; // o Voltar do app acha o player em tela cheia por aqui
     this._orient(); // filme e série: o player já abre deitado no celular (em pé se o vídeo for vertical)
@@ -446,7 +452,7 @@ export class Player {
     this._claimAndStart(src);
   }
 
-  // ---------- ao vivo com som e sem imagem (vídeo em formato que este caminho não abre) ----------
+  // ---------- som sem imagem (vídeo em formato que este caminho não abre): ao vivo, filme e episódio ----------
   _resetImage() {
     this.forceNative = false;
     this.imgAltTried = false;
@@ -455,12 +461,35 @@ export class Player {
     this.imgDone = false;
     this.imgFromAlt = null;
     this.noImgTicks = 0;
+    this._hideNoImage();
+  }
+
+  _showNoImage() {
+    const live = this.opts.live;
+    const fmt = this.exo && this.exo.playing && this.exo.playing.videoOff;
+    const name = fmt ? (/hevc|265/i.test(fmt) ? 'H.265' : /av01|av1/i.test(fmt) ? 'AV1' : /vp9/i.test(fmt) ? 'VP9' : /dolby/i.test(fmt) ? 'Dolby Vision' : '') : '';
+    const vs = this.opts.versions;
+    this.noImageTitle.textContent = live ? 'Este canal está sem imagem neste aparelho' : 'Este vídeo está sem imagem neste aparelho';
+    this.noImageText.textContent = (name ? `Ele não abre vídeo ${name}. ` : '') +
+      (!live && vs && vs.length > 1 ? 'Tente outra versão no botão de áudio. ' : '') + 'O áudio continua tocando.';
+    this.noImageEl.classList.remove('hidden');
+    clearTimeout(this._noImgHide);
+    this._noImgHide = setTimeout(() => this._hideNoImage(), 12000);
+  }
+
+  _hideNoImage() {
+    clearTimeout(this._noImgHide);
     this.noImageEl.classList.add('hidden');
   }
 
   _checkImage() {
     const v = this.video;
-    if (!this.opts.live || this.destroyed || this.imgDone || v.paused || !this.errorEl.classList.contains('hidden')) return;
+    // já avisou: a imagem voltou (outro trecho, troca de faixa), o aviso sai na hora
+    if (this.imgDone) {
+      if (v.videoWidth > 0) this._hideNoImage();
+      return;
+    }
+    if (this.destroyed || v.paused || !this.errorEl.classList.contains('hidden')) return;
     if (v.videoWidth > 0) {
       this.imgTrying = false;
       this.noImgTicks = 0;
@@ -489,15 +518,25 @@ export class Player {
 
   // Link alternativo, depois o decodificador da TV; sem imagem em nenhum, volta ao áudio com aviso.
   _nextImageRoute() {
-    if (this.imgFromAlt === null) this.imgFromAlt = this.usingAlt;
+    if (this.imgFromAlt === null) {
+      this.imgFromAlt = this.usingAlt;
+      // já no player nativo do Android: ele é o caminho, não há outro decodificador para tentar
+      this.imgFromNative = this.useNative || this.engine === 'exo';
+      if (this.imgFromNative) this.imgNativeTried = true;
+      this.imgSwitched = false;
+    }
+    const t = this.video.currentTime;
+    if (!this.opts.live && t > 1) this.resumeAt = t; // filme e episódio: o outro caminho continua do mesmo ponto
     this.imgTrying = true;
     if (this.src.alt && !this.usingAlt && !this.imgAltTried) {
       this.imgAltTried = true;
+      this.imgSwitched = true;
       this.usingAlt = true;
       return this._start(this.src.alt);
     }
     if ((TV.on || nativeVideoAvailable()) && !this.imgNativeTried) {
       this.imgNativeTried = true;
+      this.imgSwitched = true;
       if (nativeVideoAvailable()) {
         this.useNative = true;
         return this._start(this.currentUrl());
@@ -510,11 +549,14 @@ export class Player {
     }
     this.imgTrying = false;
     this.imgDone = true;
-    this.forceNative = false;
-    this.useNative = false;
-    this.usingAlt = this.imgFromAlt;
-    this._start(this.currentUrl());
-    this.noImageEl.classList.remove('hidden');
+    // nenhum caminho deu imagem: volta ao primeiro (só se trocou de caminho) e avisa
+    if (this.imgSwitched) {
+      this.forceNative = false;
+      this.useNative = this.imgFromNative;
+      this.usingAlt = this.imgFromAlt;
+      this._start(this.currentUrl());
+    } else this.resumeAt = 0;
+    this._showNoImage();
   }
 
   // Confere o limite de telas da conta antes de abrir o vídeo.
