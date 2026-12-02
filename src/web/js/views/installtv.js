@@ -6,6 +6,36 @@ import { h, ico, modal } from '../core/util.js';
 const SITE = 'iptvkz.kazamastudios.com.br';
 const SHORT = `${SITE}/apk`;
 
+// Versão da Google Play: não ensina a instalar o APK de fora da loja (política da Play). A TV instala pela Play.
+export const fromPlay = () => !!(window.IPTVKZAndroid && typeof window.IPTVKZAndroid.store === 'function'
+  && window.IPTVKZAndroid.store() === 'play');
+
+const PLAY_TVS = {
+  android: {
+    label: 'Android TV e Google TV',
+    body: () => [
+      h('ol.install-steps',
+        h('li', 'Na TV, abra a ', h('b', 'Google Play'), ' e procure por ', h('b', 'IPTVKZ'), '.'),
+        h('li', h('b', 'Instale'), ' e abra o app.'),
+        h('li', 'Adicione a sua lista (pelo QR Code fica mais fácil).')),
+      h('p.faint', 'Quem atualiza o app é a própria Google Play.'),
+    ],
+  },
+  lg: {
+    label: 'TV LG (webOS)',
+    body: () => [
+      h('p', 'Na LG, os apps só entram pela ', h('b', 'LG Content Store'), '. O IPTVKZ está em análise na loja e aparece lá assim que for aprovado: é só procurar por “IPTVKZ”.'),
+    ],
+  },
+  other: {
+    label: 'Samsung e outras',
+    body: () => [
+      h('p', 'Ainda não há app do IPTVKZ para essas TVs.'),
+      h('p', 'Uma saída é ligar na TV um aparelho com Google TV (TV Box com Google Play ou Chromecast com Google TV) e instalar o IPTVKZ pela Google Play dele.'),
+    ],
+  },
+};
+
 const TVS = {
   android: {
     label: 'Android TV, Google TV, Fire TV, TV Box',
@@ -35,13 +65,14 @@ const TVS = {
 };
 
 export function openInstallTv() {
+  const TVS_NOW = fromPlay() ? PLAY_TVS : TVS;
   let current = 'android';
   const tabs = h('div.seg.install-tabs');
   const body = h('div.install-body');
   const render = () => {
-    tabs.replaceChildren(...Object.entries(TVS).map(([k, t]) =>
+    tabs.replaceChildren(...Object.entries(TVS_NOW).map(([k, t]) =>
       h('button' + (k === current ? '.on' : ''), { type: 'button', onclick: () => { current = k; render(); } }, t.label)));
-    body.replaceChildren(...TVS[current].body());
+    body.replaceChildren(...TVS_NOW[current].body());
   };
   render();
   modal('Instalar o IPTVKZ na TV', h('div', h('p.muted', 'Escolha o tipo da sua TV:'), tabs, body), { wide: true });

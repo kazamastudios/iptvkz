@@ -1,5 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Versão da Google Play: celular e Android TV / Google TV, como o APK do GitHub (leanback e toque opcionais,
      herdados do manifesto principal). Só tira o que a Play não permite: instalar APK e atualizar fora da loja
-     (isso fica em src/developer). -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+     (isso fica em src/developer).
+     Ícone: a própria MainActivity abre o app, sempre ligada e com o ícone do IPTVKZ. Os atalhos activity-alias do
+     manifesto principal (da troca de cor do ícone, até a 1.2.4) não entram aqui: a Play recusou a troca por
+     "ocultar o ícone", e um atalho de abertura desligado no pacote se parece com isso. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <activity
+            android:name=".MainActivity"
+            android:icon="@mipmap/ic_launcher"
+            android:banner="@drawable/banner">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity-alias android:name=".Launcher" tools:node="remove" />
+        <activity-alias android:name=".LauncherBlue" tools:node="remove" />
+        <activity-alias android:name=".LauncherGreen" tools:node="remove" />
+        <activity-alias android:name=".LauncherPurple" tools:node="remove" />
+        <activity-alias android:name=".LauncherPink" tools:node="remove" />
+        <activity-alias android:name=".LauncherCyan" tools:node="remove" />
+    </application>
+</manifest>
