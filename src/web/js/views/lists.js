@@ -2,6 +2,7 @@
 import { h, ico, modal, uid, toast, confirmDialog, loadQrLib } from '../core/util.js';
 import { S, saveNow, api } from '../core/store.js';
 import { TV, focusEl } from '../tv/tv.js';
+import { theme } from '../core/theme.js';
 
 // TV: QR Code para preencher a lista (ou restaurar um backup) pelo celular. Sem suporte neste aparelho, não aparece nada.
 function pairingBox(onList, onRestore, onReady) {
@@ -20,7 +21,7 @@ function pairingBox(onList, onRestore, onReady) {
   (async () => {
     const native = window.IPTVKZAndroid;
     const address = native && native.lanAddress ? native.lanAddress() : undefined;
-    const r = await api('/api/pair/start', { method: 'POST', body: JSON.stringify({ address }) }).catch(() => null);
+    const r = await api('/api/pair/start', { method: 'POST', body: JSON.stringify({ address, accent: theme().accent }) }).catch(() => null);
     if (stopped || !r || !r.available) return;
     token = r.token;
     await loadQrLib();
@@ -162,7 +163,7 @@ export function openListSave(list) {
   (async () => {
     const native = window.IPTVKZAndroid;
     const address = native && native.lanAddress ? native.lanAddress() : undefined;
-    const r = await api('/api/pair/start', { method: 'POST', body: JSON.stringify({ address, list: list.id }) }).catch(() => null);
+    const r = await api('/api/pair/start', { method: 'POST', body: JSON.stringify({ address, list: list.id, accent: theme().accent }) }).catch(() => null);
     if (stopped) return;
     if (!r || !r.available) {
       if (nativeTvApp()) {
@@ -259,7 +260,7 @@ function phoneEditBox(list, { onSaved, onRefresh, onDelete, onClosed } = {}) {
     started = true;
     const native = window.IPTVKZAndroid;
     const address = native && native.lanAddress ? native.lanAddress() : undefined;
-    const r = await api('/api/pair/start', { method: 'POST', body: JSON.stringify({ address, list: list.id, mode: 'edit' }) }).catch(() => null);
+    const r = await api('/api/pair/start', { method: 'POST', body: JSON.stringify({ address, list: list.id, mode: 'edit', accent: theme().accent }) }).catch(() => null);
     if (stopped) return;
     if (!r || !r.available) {
       status.textContent = `Não foi possível mostrar o QR Code. Confira se ${TV.on ? 'a TV' : 'este computador'} está conectado à rede de casa e tente de novo.`;
