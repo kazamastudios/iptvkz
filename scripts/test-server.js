@@ -857,6 +857,16 @@ test('baixar e carregar lista (com favoritos e histórico)', async () => {
   assert.strictEqual((await request('POST', '/api/list-import', { body: { app: 'outro' } })).status, 400);
 });
 
+test('página do celular na cor do tema escolhido na TV', async () => {
+  const { token } = (await request('POST', '/api/pair/start', { body: { address: '192.168.0.50', accent: 'blue' } })).json;
+  const form = await request('GET', '/pair/' + token);
+  assert.match(form.text, /--a:#3d8bff/);
+  assert.match(form.text, /hue-rotate\(180deg\)/, 'logo do Beta girada para o azul');
+  const bad = (await request('POST', '/api/pair/start', { body: { address: '192.168.0.50', accent: '<x>' } })).json;
+  assert.match((await request('GET', '/pair/' + bad.token)).text, /--a:#ffb547/, 'cor desconhecida: a do app');
+  await request('POST', '/api/pair/end', { body: { token: bad.token } });
+});
+
 test('pareamento pelo celular: chave de uso único, lista entregue uma vez', async () => {
   const start = await request('POST', '/api/pair/start', { body: { address: '192.168.0.50' } });
   assert.ok(start.json.available);
@@ -865,6 +875,12 @@ test('pareamento pelo celular: chave de uso único, lista entregue uma vez', asy
   assert.strictEqual((await request('GET', '/pair/' + 'f'.repeat(32))).status, 410);
   const form = await request('GET', '/pair/' + token);
   assert.strictEqual(form.status, 200);
+  // pelo código é o Beta: a página do celular sai âmbar, com a logo do Beta
+  assert.match(form.text, /--a:#ffb547/);
+  assert.match(form.text, new RegExp(`src="/pair/${token}/logo"`));
+  const logo = await request('GET', `/pair/${token}/logo`);
+  assert.strictEqual(logo.status, 200);
+  assert.strictEqual(logo.headers['content-type'], 'image/png');
   const sent = await request('POST', '/pair/' + token, { body: { type: 'm3u', name: 'Do celular', url: 'http://exemplo.invalid/l.m3u' } });
   assert.strictEqual(sent.status, 200);
   assert.strictEqual((await request('POST', '/pair/' + token, { body: { type: 'm3u', url: 'http://b.invalid/' } })).status, 410, 'só uma vez');

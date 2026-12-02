@@ -22,8 +22,9 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" />
-        <!-- Ícone do app na cor do tema (IPTVKZ+): um atalho por cor, só um ligado por vez (ThemeColors.setLauncherIcon).
-             Os ícones saem de scripts/make-theme-icons.py. Launcher é o padrão (vermelho; âmbar no Beta). -->
+        <!-- Launcher é o ícone do app: sempre o do IPTVKZ (vermelho; âmbar no Beta). Os atalhos coloridos são da época em
+             que dava para trocar a cor do ícone (até a 1.2.4). Ficam desligados só para LauncherIcon.reset devolver o
+             padrão a quem trocou; depois que todos atualizarem, saem daqui junto com os ícones de cor. -->
         <activity-alias
             android:name=".Launcher"
             android:targetActivity=".MainActivity"
