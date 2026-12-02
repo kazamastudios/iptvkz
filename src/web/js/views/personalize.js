@@ -1,11 +1,11 @@
 // Configurações → Personalização: cor de destaque, fundo e o jeito das capas (IPTVKZ+). Sem o IPTVKZ+, um item pago é só experimentado:
 // aparece na hora e volta ao sair de Configurações (core/theme.js). PC: clique e hover; TV: setas e OK, com o mesmo
 // destaque do hover no foco; celular: toque. Trocar o tema só troca variáveis do CSS: nada anima.
-import { h, ico, confirmDialog } from '../core/util.js';
+import { h, ico } from '../core/util.js';
 import { TV, focusEl } from '../tv/tv.js';
 import { isBeta } from '../core/debug.js';
 import { hasPlus } from '../core/premium.js';
-import { ACCENTS, BACKGROUNDS, SIZES, RADII, OVERLAYS, isFree, theme, currentTheme, savedTheme, setTheme, previewTheme, isPreviewing } from '../core/theme.js';
+import { ACCENTS, BACKGROUNDS, SIZES, RADII, OVERLAYS, isFree, currentTheme, savedTheme, setTheme, previewTheme, isPreviewing } from '../core/theme.js';
 
 const PAID = 'As outras cores, os fundos Preto, Grafite e Claro e as opções das capas fazem parte do IPTVKZ+, que chega em breve.';
 
@@ -60,32 +60,6 @@ function coverCard(plus, cur, render) {
         h('div.opt-lbl', 'Mostrar'), h('div.chips', { role: 'group', 'aria-label': 'O que aparece na capa' }, ...OVERLAYS.map(toggle)))));
 }
 
-// Android: o ícone do app na tela inicial também pode ter a cor do tema (um atalho por cor no manifesto). Trocar
-// pode fechar o app e desfazer atalhos fixados, então é só quando a pessoa pede, com aviso. Usa a cor que vale
-// (sem prévia): sem IPTVKZ+, só o padrão.
-function iconCard(render) {
-  const nat = window.IPTVKZAndroid;
-  if (!nat || !nat.setLauncherIcon || !nat.launcherIcon) return null;
-  let icon = 'red';
-  try { icon = nat.launcherIcon() || 'red'; } catch {}
-  const want = theme().accent;
-  const name = (id) => (id === 'red' ? (isBeta() ? 'o padrão' : 'Vermelho') : (ACCENTS.find((a) => a.id === id) || {}).label);
-  const change = async () => {
-    const ok = await confirmDialog('Trocar o ícone do app?',
-      `O ícone na tela inicial passa a ser ${name(want)}. O Android pode fechar o IPTVKZ na troca: é só abrir de novo. Se você fixou o app na tela inicial, talvez precise fixar outra vez.`,
-      'Trocar ícone');
-    if (!ok) return;
-    try { nat.setLauncherIcon(want); } catch {}
-    render('icon');
-  };
-  return h('div.pref',
-    h('div.lbl', 'Ícone do app'),
-    h('div.sub', `Na tela inicial do aparelho: ${name(icon)}.`),
-    want === icon
-      ? h('div.sub', 'Igual à cor de destaque.')
-      : h('button.btn.small', { type: 'button', 'data-theme': 'icon', onclick: change }, ico('refresh'), `Usar ${name(want)} no ícone`));
-}
-
 export function personalizeSection() {
   const sec = h('div.set-section.personalize');
 
@@ -134,11 +108,10 @@ export function personalizeSection() {
           h('div.swatches', { role: 'group', 'aria-label': 'Cor de destaque' }, ...ACCENTS.map((a) => swatch('accent', a, plus, cur)))),
         h('div.pref', h('div.lbl', 'Fundo'), h('div.sub', 'Preto é bom para telas OLED. No Claro, o menu e o player continuam escuros.'),
           h('div.swatches', { role: 'group', 'aria-label': 'Fundo' }, ...BACKGROUNDS.map((b) => swatch('bg', b, plus, cur)))),
-        iconCard(render),
         coverCard(plus, cur, render)),
       h('p.faint.plus-note' + (plus ? '' : '.locked'), { role: 'status' }, plus ? null : ico('lock'), note));
     if (refocus) {
-      // o botão do ícone some depois da troca: o foco do controle vai para a cor escolhida
+      // a tela é redesenhada: o foco do controle volta para a opção escolhida
       const el = sec.querySelector(`[data-theme="${refocus}"]`) || sec.querySelector('.swatch.on');
       if (el) TV.on ? focusEl(el) : el.focus({ preventScroll: true });
     }

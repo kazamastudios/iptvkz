@@ -107,15 +107,19 @@ html[data-bg="light"]:not([data-accent]) .sidebar, html[data-bg="light"]:not([da
 html.beta[data-bg="light"]:not([data-accent]) { --accent: #8a6226; --accent-2: #9f7e4d; --accent-rgb: 138, 98, 38; --on-accent: #fff; --accent-tint: #f3efe9; --accent-tint-2: #eae3d8; }
 html.beta[data-bg="light"]:not([data-accent]) .sidebar, html.beta[data-bg="light"]:not([data-accent]) .player, html.beta[data-bg="light"]:not([data-accent]) #splash { --accent: #ffb547; --accent-2: #ffc670; --accent-rgb: 255, 181, 71; --on-accent: #1d1305; --accent-tint: #312a28; --accent-tint-2: #43362b; }
 html[data-bg="light"][data-accent="blue"] { --accent: #2e6ac2; --accent-2: #5485cd; --accent-rgb: 46, 106, 194; --on-accent: #fff; --accent-tint: #eaf0f9; --accent-tint-2: #d9e4f4; }
-html[data-bg="light"][data-accent="blue"] .sidebar, html[data-bg="light"][data-accent="blue"] .player, html[data-bg="light"][data-accent="blue"] #splash { --accent: #3d8bff; --accent-2: #6aa6ff; --accent-rgb: 61, 139, 255; --on-accent: #0b0b10; --accent-tint: #1e253b; --accent-tint-2: #202e4c; }
+html[data-bg="light"][data-accent="blue"] .sidebar, html[data-bg="light"][data-accent="blue"] .player { --accent: #3d8bff; --accent-2: #6aa6ff; --accent-rgb: 61, 139, 255; --on-accent: #0b0b10; --accent-tint: #1e253b; --accent-tint-2: #202e4c; }
 html[data-bg="light"][data-accent="green"] { --accent: #157a3a; --accent-2: #3f925d; --accent-rgb: 21, 122, 58; --on-accent: #fff; --accent-tint: #e8f2eb; --accent-tint-2: #d5e7dc; }
-html[data-bg="light"][data-accent="green"] .sidebar, html[data-bg="light"][data-accent="green"] .player, html[data-bg="light"][data-accent="green"] #splash { --accent: #22c55e; --accent-2: #4ade80; --accent-rgb: 34, 197, 94; --on-accent: #0b0b10; --accent-tint: #1b2b2b; --accent-tint-2: #1b392f; }
+html[data-bg="light"][data-accent="green"] .sidebar, html[data-bg="light"][data-accent="green"] .player { --accent: #22c55e; --accent-2: #4ade80; --accent-rgb: 34, 197, 94; --on-accent: #0b0b10; --accent-tint: #1b2b2b; --accent-tint-2: #1b392f; }
 html[data-bg="light"][data-accent="purple"] { --accent: #8055c2; --accent-2: #9774cd; --accent-rgb: 128, 85, 194; --on-accent: #fff; --accent-tint: #f2eef9; --accent-tint-2: #e8e0f4; }
-html[data-bg="light"][data-accent="purple"] .sidebar, html[data-bg="light"][data-accent="purple"] .player, html[data-bg="light"][data-accent="purple"] #splash { --accent: #a970ff; --accent-2: #c09bff; --accent-rgb: 169, 112, 255; --on-accent: #0b0b10; --accent-tint: #28233b; --accent-tint-2: #34294c; }
+html[data-bg="light"][data-accent="purple"] .sidebar, html[data-bg="light"][data-accent="purple"] .player { --accent: #a970ff; --accent-2: #c09bff; --accent-rgb: 169, 112, 255; --on-accent: #0b0b10; --accent-tint: #28233b; --accent-tint-2: #34294c; }
 html[data-bg="light"][data-accent="pink"] { --accent: #b83975; --accent-2: #c55d8e; --accent-rgb: 184, 57, 117; --on-accent: #fff; --accent-tint: #f8ebf1; --accent-tint-2: #f2dbe6; }
-html[data-bg="light"][data-accent="pink"] .sidebar, html[data-bg="light"][data-accent="pink"] .player, html[data-bg="light"][data-accent="pink"] #splash { --accent: #ff4fa3; --accent-2: #ff7dbb; --accent-rgb: 255, 79, 163; --on-accent: #0b0b10; --accent-tint: #311f32; --accent-tint-2: #43243c; }
+html[data-bg="light"][data-accent="pink"] .sidebar, html[data-bg="light"][data-accent="pink"] .player { --accent: #ff4fa3; --accent-2: #ff7dbb; --accent-rgb: 255, 79, 163; --on-accent: #0b0b10; --accent-tint: #311f32; --accent-tint-2: #43243c; }
 html[data-bg="light"][data-accent="cyan"] { --accent: #137685; --accent-2: #3d8f9b; --accent-rgb: 19, 118, 133; --on-accent: #fff; --accent-tint: #e7f1f3; --accent-tint-2: #d5e6e9; }
-html[data-bg="light"][data-accent="cyan"] .sidebar, html[data-bg="light"][data-accent="cyan"] .player, html[data-bg="light"][data-accent="cyan"] #splash { --accent: #22d3ee; --accent-2: #67e8f9; --accent-rgb: 34, 211, 238; --on-accent: #0b0b10; --accent-tint: #1b2d39; --accent-tint-2: #1b3b49; }
+html[data-bg="light"][data-accent="cyan"] .sidebar, html[data-bg="light"][data-accent="cyan"] .player { --accent: #22d3ee; --accent-2: #67e8f9; --accent-rgb: 34, 211, 238; --on-accent: #0b0b10; --accent-tint: #1b2d39; --accent-tint-2: #1b3b49; }
+/* A abertura é sempre na cor do IPTVKZ (vermelho; âmbar no Beta), como o ícone do app: o tema vale só dentro do app. */
+html[data-accent] #splash { --accent: #ff2a2a; --accent-2: #ff5050; --accent-rgb: 255, 42, 42; --splash-1: 77, 13, 18; --splash-2: 58, 7, 22; }
+html.beta[data-accent] #splash { --accent: #ffb547; --accent-2: #ffc670; --accent-rgb: 255, 181, 71; --splash-1: 77, 50, 8; --splash-2: 58, 36, 6; }
+html[data-accent] #splash img { filter: none; }
 
 /* Capas do seu jeito (IPTVKZ+): tamanho (--pz multiplica a largura das capas), cantos e o que aparece nelas.
    Só medidas e display: nada anima, leve na TV. */

@@ -85,9 +85,6 @@ export function applyTheme(t = theme()) {
   if (t.size === DEFAULT.size) delete html.dataset.psize; else html.dataset.psize = t.size;
   if (t.radius === DEFAULT.radius) delete html.dataset.pradius; else html.dataset.pradius = t.radius;
   if (!t.hide.length) delete html.dataset.phide; else html.dataset.phide = t.hide.join(' ');
-  // Android: a abertura nativa (antes da página carregar) usa a mesma cor na próxima vez. Prévia não conta.
-  const a = window.IPTVKZAndroid;
-  if (!shown && a && a.setThemeAccent) try { a.setThemeAccent(t.accent); } catch {}
 }
 
 export function setTheme(part, id) {
