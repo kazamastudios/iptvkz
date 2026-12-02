@@ -1,6 +1,6 @@
 // Configurações: listas, categorias (ocultar/ordenar), reprodução e sobre.
 import { h, ico, fmtAgo, confirmDialog, toast, modal } from '../core/util.js';
-import { installTvButton } from './installtv.js';
+import { installTvButton, fromPlay } from './installtv.js';
 import { reportButton } from './report.js';
 import { personalizeSection } from './personalize.js';
 import { simulatingNoPlus, setSimulateNoPlus } from '../core/premium.js';
@@ -218,7 +218,9 @@ export function settingsView(params, ctx) {
     if (!TV.on || navigator.maxTouchPoints > 0) {
       tvBody.append(h('div.pref',
         h('div.lbl', 'Instalar o IPTVKZ na TV'),
-        h('div.sub', 'Android TV, Fire TV e TV Box instalam sem cabo e sem loja; a LG, pela loja da LG.'),
+        h('div.sub', fromPlay()
+          ? 'Android TV e Google TV instalam pela Google Play; a LG, pela loja da LG.'
+          : 'Android TV, Fire TV e TV Box instalam sem cabo e sem loja; a LG, pela loja da LG.'),
         installTvButton()));
     }
     tvBody.append(h('div.pref',

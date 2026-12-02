@@ -410,6 +410,10 @@ public class MainActivity extends Activity {
             @JavascriptInterface
             public String lanAddress() { return MainActivity.this.lanAddress(); }
 
+            // Canal do app ("play" ou "developer"): a versão da Play não ensina a instalar o APK de fora da loja.
+            @JavascriptInterface
+            public String store() { return BuildConfig.FLAVOR; }
+
             // Abre uma página do site do IPTVKZ (suporte, termos) no navegador do aparelho: o WebView do app não
             // abre links de fora. Só o próprio site, porque a ponte também fica visível para quadros internos
             // (trailer do YouTube). Devolve false sem navegador (comum na TV): a página mostra o QR Code.
