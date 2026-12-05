@@ -390,6 +390,8 @@ export class Player {
     this._onResize = () => { if (this.rot % 180) this._fitRotation(); };
     window.addEventListener('resize', this._onResize);
     document.addEventListener('fullscreenchange', this._onFs);
+    // aberto já em tela cheia (próximo episódio ou outra versão)
+    if (document.fullscreenElement) this._setIcon(this.btnFs, 'exitFs');
     this._onDocClick = (e) => {
       if (!this.menu.contains(e.target) && !this.btnGear.contains(e.target) && !this.btnAV.contains(e.target) && !this.btnCast.contains(e.target) && !this.btnRot.contains(e.target)) this.closeMenu();
     };
@@ -1060,6 +1062,10 @@ export class Player {
     this._showCtrl();
   }
 
+  // Filme e episódio: a página inteira fica em tela cheia (o player já ocupa a janela toda). Cada episódio ou versão abre
+  // um player novo, e o navegador só deixa entrar em tela cheia com um clique: presa ao player, ela se perdia na troca.
+  _fsEl() { return this.opts.live ? this.root : document.documentElement; }
+
   toggleFullscreen() {
     // app Android: a tela cheia é da própria página (a do WebView não é confiável), e no celular ela deita a tela
     if (this.exo || window.IPTVKZAndroid) {
@@ -1072,7 +1078,7 @@ export class Player {
     if (document.fullscreenElement) return document.exitFullscreen().catch(() => {});
     // iPhone: só o próprio vídeo entra em tela cheia
     if (!this.root.requestFullscreen) return this.video.webkitEnterFullscreen && this.video.webkitEnterFullscreen();
-    this.root.requestFullscreen().then(() => { this._orientNow = undefined; this._orient(); }).catch(() => {});
+    this._fsEl().requestFullscreen().then(() => { this._orientNow = undefined; this._orient(); }).catch(() => {});
   }
 
   // ---------- girar ----------
@@ -1841,7 +1847,8 @@ export class Player {
     return false;
   }
 
-  destroy() {
+  // keepFs: outro player abre em seguida no lugar deste, e a tela cheia continua
+  destroy({ keepFs = false } = {}) {
     this._report();
     this.destroyed = true;
     videoOrientation(null);
@@ -1863,7 +1870,7 @@ export class Player {
     document.removeEventListener('visibilitychange', this._onHide);
     clearTimeout(this._scrubT);
     if (document.pictureInPictureElement === this.video) document.exitPictureInPicture().catch(() => {});
-    if (document.fullscreenElement === this.root) document.exitFullscreen().catch(() => {});
+    if (!keepFs && document.fullscreenElement && document.fullscreenElement === this._fsEl()) document.exitFullscreen().catch(() => {});
     if (this.preview) this.preview.destroy();
     clearInterval(this._beatT);
     endScreen();
