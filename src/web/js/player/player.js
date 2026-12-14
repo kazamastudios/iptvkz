@@ -119,6 +119,9 @@ function videoOrientation(want) {
   }
 }
 
+// Botão Girar (imagem e posição da tela) e tecla R desligados para o lançamento (pedido do Lucas, 13/12/2026: não
+// estava funcionando bem). No celular a tela segue o vídeo sozinha (_orient). Para religar: true.
+const ROTATE_ENABLED = false;
 // Girar a imagem (vídeo gravado deitado, ou para ver de outro jeito)
 const ROTATIONS = [[0, 'Normal'], [90, '90° para a direita'], [180, 'De cabeça para baixo'], [270, '90° para a esquerda']];
 // Tela do celular no vídeo: automática segue o formato do vídeo (vertical em pé, horizontal deitada)
@@ -182,7 +185,7 @@ export class Player {
       this.video.muted = this.video.volume === 0;
     });
     this.btnFs = this._btn('fullscreen', 'Tela cheia (F)', () => this.toggleFullscreen());
-    this.btnGear = this._btn('audioLang', 'Versão, áudio e qualidade', (e) => {
+    this.btnGear = this._btn('audioLang', ROTATE_ENABLED ? 'Versão, áudio e qualidade' : 'Versão, áudio, qualidade e tamanho da imagem', (e) => {
       e.stopPropagation();
       this.toggleMenu('settings');
     });
@@ -237,7 +240,7 @@ export class Player {
     // Tela cheia: no ao vivo (no PC ele toca numa janela ao lado da lista) e nos filmes e séries onde o player só
     // ocupa a janela (PC, navegador). Na TV e no app Android os filmes já abrem na tela toda: lá o botão não aparece.
     const fsBtn = o.live ? !liveTv : !TV.on && !window.IPTVKZAndroid;
-    this.prow = h('div.prow', left, h('div.grow'), this.btnNext, this.btnRot, !CAST_ENABLED || onRealTv() ? null : this.btnCast, TV.on || isTouch() ? null : this.btnPip, fsBtn ? this.btnFs : null);
+    this.prow = h('div.prow', left, h('div.grow'), this.btnNext, ROTATE_ENABLED ? this.btnRot : null, !CAST_ENABLED || onRealTv() ? null : this.btnCast, TV.on || isTouch() ? null : this.btnPip, fsBtn ? this.btnFs : null);
     this.bottom = h('div.pbottom', seek, this.prow);
 
     const top = [];
@@ -1118,12 +1121,17 @@ export class Player {
     this.root.style.setProperty('--rh', this.root.clientWidth + 'px');
   }
 
+  // Imagem inteira ou cobrindo a tela: no menu Girar ou, com ele desligado, no da engrenagem
+  _renderFill(m, opt, title) {
+    m.append(h('div.sep'), h('h4', title));
+    m.append(opt('Imagem inteira', !this.fill, () => { this.setFill(false); this._renderMenu(); }));
+    m.append(opt('Preencher a tela (corta as bordas)', this.fill, () => { this.setFill(true); this._renderMenu(); }));
+  }
+
   _renderRotate(m, opt) {
     m.append(h('h4', 'Girar'));
     for (const [deg, label] of ROTATIONS) m.append(opt(label, this.rot === deg, () => { this.setRotation(deg); this._renderMenu(); }));
-    m.append(h('div.sep'), h('h4', 'Tamanho'));
-    m.append(opt('Imagem inteira', !this.fill, () => { this.setFill(false); this._renderMenu(); }));
-    m.append(opt('Preencher a tela (corta as bordas)', this.fill, () => { this.setFill(true); this._renderMenu(); }));
+    this._renderFill(m, opt, 'Tamanho');
     if (!phoneScreen()) return;
     m.append(h('div.sep'), h('h4', 'Tela do celular'));
     for (const [mode, label] of SCREENS) {
@@ -1646,6 +1654,7 @@ export class Player {
       }
     }
 
+    if (!ROTATE_ENABLED) this._renderFill(m, opt, 'Tamanho da imagem');
   }
 
   // FPS real e quadros perdidos, medidos a cada segundo enquanto o vídeo anda. Funciona igual no navegador e no
@@ -1833,7 +1842,7 @@ export class Player {
     if (k === ' ' || k === 'k' || k === 'K') { this.togglePlay(); return true; }
     if (k === 'f' || k === 'F') { this.toggleFullscreen(); return true; }
     if (k === 'm' || k === 'M') { this.toggleMute(); return true; }
-    if (k === 'r' || k === 'R') { this.setRotation(this.rot + 90); this._showCtrl(); return true; }
+    if (ROTATE_ENABLED && (k === 'r' || k === 'R')) { this.setRotation(this.rot + 90); this._showCtrl(); return true; }
     if (!this.opts.live && k === 'ArrowLeft') { this._showCtrl(); this._scrubKey(-1); return true; }
     if (!this.opts.live && k === 'ArrowRight') { this._showCtrl(); this._scrubKey(1); return true; }
     if (!this.opts.live && k === 'ArrowUp') { this.video.volume = Math.min(1, this.video.volume + 0.05); return true; }
