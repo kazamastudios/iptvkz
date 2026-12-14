@@ -264,6 +264,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle # bibliotecas do Android; quem deixa pronto para todos os PRs é o gradle-cache.yml
 
       - run: npm ci
 
