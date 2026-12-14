@@ -76,6 +76,8 @@ async function sourceRefused(src) {
 // Quanto esperar pelo primeiro quadro de cada tentativa (a TV demora mais para abrir o decodificador).
 const START_TIMEOUT = 20000;
 const START_TIMEOUT_TV = 25000;
+// Controles com o foco num botão (controle remoto, teclado): somem depois disso sem nenhuma tecla.
+const FOCUS_IDLE = 8000;
 // Internet que demora mais que isso num pedido pequeno é lenta de verdade (mesmo limite da bolinha do topo, em app.js).
 const SLOW_NET_MS = 1500;
 
@@ -321,6 +323,7 @@ export class Player {
     on('seeking', () => { this._seekAt = Date.now(); });
     on('waiting', () => { this._spin(true); this._netStall(true); if (this.hadFrame) this.stalls = (this.stalls || 0) + 1; });
     on('playing', () => {
+      this._lastPlayingAt = Date.now();
       // tocou por um servidor reserva: avisa uma vez e os próximos vídeos desta sessão já começam por ele
       if (this.serverBase && !this.serverToast) {
         this.serverToast = true;
@@ -404,12 +407,29 @@ export class Player {
       this._scrubT = setTimeout(() => this._commitScrub(), 220);
     };
     document.addEventListener('keyup', this._onKeyUp);
-    // Home ou outro app na frente: grava o ponto na hora, a TV pode fechar o app depois
-    this._onHide = () => { if (document.hidden) { this._report(); flushSaves(); } };
+    // Home ou outro app na frente: grava o ponto na hora, a TV pode fechar o app depois.
+    // Tela bloqueada (ou outro app) com o vídeo tocando: o sistema pausa o vídeo, e em vários aparelhos (Android, TV
+    // MediaTek) o decodificador perde a imagem; ao continuar, só o som volta (tela preta). Na volta, se o vídeo estava
+    // tocando e o sistema o pausou, reabre do mesmo ponto (canal: ao vivo), com imagem. Se continuou tocando (PC com a
+    // janela minimizada), nada muda; se foi a pessoa que pausou, continua pausado.
+    this._onHide = () => {
+      if (document.hidden) {
+        this._report();
+        flushSaves();
+        // tocando até há pouco (o sistema pode ter pausado um instante antes de a página sumir), e não pela pessoa
+        this._playingAtHide = Date.now() - (this._lastPlayingAt || 0) < 2500 && Date.now() - (this._userPausedAt || 0) > 2500;
+      } else if (this._playingAtHide) {
+        this._playingAtHide = false;
+        this._afterHidden();
+      }
+    };
     document.addEventListener('visibilitychange', this._onHide);
 
     this._subTimer = setInterval(() => this._renderSubs(), 100);
-    this._perfTimer = setInterval(() => this._samplePerf(), 1000);
+    this._perfTimer = setInterval(() => {
+      if (!this.video.paused) this._lastPlayingAt = Date.now(); // para saber, ao esconder a tela, se estava tocando
+      this._samplePerf();
+    }, 1000);
     this._watchdog = setInterval(() => { this._checkStall(); this._checkImage(); this._checkSound(); }, 5000);
     this._showCtrl();
     debugSection('player', () => this._debugRows());
@@ -806,6 +826,17 @@ export class Player {
     if (TV.on) focusEl(go);
   }
 
+  // Voltou ao app com o vídeo pausado pelo sistema (ver _onHide): reabre do mesmo ponto, para a imagem voltar junto
+  // com o som. Erro na tela: fica como está (a pessoa decide).
+  _afterHidden() {
+    if (this.destroyed || !this.errorEl.classList.contains('hidden')) return;
+    if (!this.video.paused) return; // continuou tocando: imagem e som seguem
+    const t = this.video.currentTime;
+    if (!this.opts.live && t > 1) this.resumeAt = t;
+    this.attempts = 0;
+    this._start(this.currentUrl());
+  }
+
   // O WebView recusou o formato (ou toca sem som): continua do mesmo ponto no player nativo do Android.
   _toNative() {
     const t = this.video.currentTime;
@@ -1008,6 +1039,7 @@ export class Player {
       v.play().catch(() => {});
       this._flashPlay(true);
     } else {
+      this._userPausedAt = Date.now(); // pausa da pessoa: ao voltar ao app, não reabre sozinho (ver _onHide)
       v.pause();
       this._flashPlay(false);
     }
@@ -1150,6 +1182,7 @@ export class Player {
   }
 
   _showCtrl() {
+    this._lastInput = Date.now();
     this.root.classList.add('ctrl-visible');
     this.root.classList.remove('hide-cursor');
     this._scheduleHide(TV.on && this.opts.live ? 5000 : 2800);
@@ -1173,8 +1206,11 @@ export class Player {
       // "Continuar de onde parou" ainda abrindo: a barra fica na tela mostrando o ponto salvo (o "playing" esconde depois)
       if (this.resumeHint && this.root.classList.contains('awaiting')) return;
       if (this._ctrlFocused()) {
-        // no ao vivo as setas trocam de canal: sem uso, o foco solta dos botões
-        if (!(TV.on && this.opts.live) && !release) return this._scheduleHide(ms);
+        // Foco do controle (ou teclado) num botão segura os controles enquanto a pessoa navega, mas não para sempre:
+        // sem nenhuma tecla por FOCUS_IDLE, o foco solta e eles somem (antes ficavam na tela o vídeo inteiro).
+        // No ao vivo as setas trocam de canal: sem uso, o foco solta logo.
+        const idle = Date.now() - (this._lastInput || 0);
+        if (!(TV.on && this.opts.live) && !release && idle < FOCUS_IDLE) return this._scheduleHide(Math.min(ms, FOCUS_IDLE - idle + 50));
         this.leaveControls();
       }
       this.root.classList.remove('ctrl-visible');
