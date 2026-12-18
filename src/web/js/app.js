@@ -604,6 +604,13 @@ function restoreFocus(mem, tries = 24) {
   else if (TV.on || KB.on) focusFirst();
 }
 
+// A tela trocou por baixo do foco: o cartão focado pode ter saído da página (ex.: abrir um canal ao vivo pelo
+// controle). Sair da página não dispara evento de foco, então a moldura vermelha e o destaque ficavam no lugar dele,
+// por cima do player. Aqui o destaque passa a seguir o foco de verdade (ou some, se não houver foco).
+function settleFocus() {
+  if (TV.on || KB.on) setTimeout(() => syncFocus(), 0);
+}
+
 function route() {
   const { name, params } = parseHash();
   rememberFocus();
@@ -642,7 +649,7 @@ function route() {
     return;
   }
 
-  if (current && current.name === name && current.update && current.update(params)) return;
+  if (current && current.name === name && current.update && current.update(params)) return settleFocus();
   unmount();
   const make = routes[name] || routes.live;
   let res;
@@ -659,6 +666,7 @@ function route() {
   if (view.scrollTop) view.scrollTop = 0;
   if (TV.on) settleImages(350);
   view.replaceChildren(res.el);
+  settleFocus();
   paintListStatus(); // status das listas nos cartões de Configurações
   // voltando: a tela reaparece onde estava, em qualquer plataforma
   const mem = goingBack && focusMemory.get(location.hash);
