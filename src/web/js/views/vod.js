@@ -1,4 +1,5 @@
 // Filmes e Séries: prateleiras, grade por categoria e páginas de detalhe.
+import { t, locale, versionName, tr } from '../core/i18n.js';
 import { h, ico, img, windowed, matcher, debounce, fmtDur, fmtTime, toast, modal, skPosters, skEpisodes, skLines, isBack } from '../core/util.js';
 import { isPhone, catSelect } from '../core/catselect.js';
 import { starIcon } from '../core/icons.js';
@@ -13,17 +14,17 @@ import { glideTo, glideTarget, stopGlide, scrolling } from '../core/smoothscroll
 import { viewMode } from '../core/viewmode.js';
 import { cleanEpisodeTitle } from '../core/titles.js';
 
-const SHORT = { Dublado: 'DUB', Legendado: 'LEG', Nacional: 'NAC', 'Dual áudio': 'DUAL' };
+const SHORT = { Dublado: t('DUB'), Legendado: t('LEG'), Nacional: t('NAC'), 'Dual áudio': t('DUAL') };
 
 const cfg = {
-  movies: { title: 'Filmes', one: 'filme', many: 'filmes', all: 'Todos os filmes', detail: 'movie' },
-  series: { title: 'Séries', one: 'série', many: 'séries', all: 'Todas as séries', detail: 'serie' },
+  movies: { title: t('Filmes'), none: t('Nenhum filme nesta lista'), filter: t('Filtrar filmes'), all: t('Todos os filmes'), detail: 'movie' },
+  series: { title: t('Séries'), none: t('Nenhuma série nesta lista'), filter: t('Filtrar séries'), all: t('Todas as séries'), detail: 'serie' },
 };
 
 function versionTags(item) {
   const vs = item.versions || [];
   const tags = [...new Set(vs.map((v) => SHORT[Object.keys(SHORT).find((k) => v.label.startsWith(k))]).filter(Boolean))];
-  return tags.length ? h('div.tags', tags.map((t) => h('span.badge', t))) : null;
+  return tags.length ? h('div.tags', tags.map((tag) => h('span.badge', tag))) : null;
 }
 
 function progressRatio(section, item) {
@@ -38,16 +39,16 @@ function progressRatio(section, item) {
 export function whereStopped(section, item) {
   if (section === 'movies') {
     const p = getProgress(item.id);
-    if (isStarted(p)) return `Parou em ${fmtTime(p.t)}`;
-    return isWatched(item.id) ? 'Assistido' : '';
+    if (isStarted(p)) return t('Parou em {0}', { 0: fmtTime(p.t) });
+    return isWatched(item.id) ? t('Assistido') : '';
   }
   const last = getProgress('s:' + item.id);
   if (!last) return '';
-  if (last.done) return 'Série concluída';
+  if (last.done) return t('Série concluída');
   const ep = getProgress(last.ep);
-  const code = `T${last.season}:E${last.num}`;
+  const code = t('T{season}:E{num}', { season: last.season, num: last.num });
   if (isWatched(last.ep)) return `${code} assistido`;
-  return ep && ep.d ? `${code} · parou em ${fmtTime(ep.t)}` : code;
+  return ep && ep.d ? t('{code} · parou em {1}', { code, 1: fmtTime(ep.t) }) : code;
 }
 
 // Capas do TMDB vêm em 600×900, mas o cartão normal mostra ~156px de largura. A versão de 342px tem um terço
@@ -82,9 +83,9 @@ export function posterCard(section, item, ctx, { where = false, onOpen = null, w
   if (section === 'movies' && isWatched(item.id) && !bar) bottom.push(h('span.badge.seen', '✓ Assistido'));
   if (section === 'series') {
     const last = getProgress('s:' + item.id);
-    if (last && last.done) bottom.push(h('span.badge.seen', '✓ Concluída'));
+    if (last && last.done) bottom.push(h('span.badge.seen', t('✓ Concluída')));
     else if (last) {
-      bottom.push(h('span.badge.sxe', `T${last.season}:E${last.num}`));
+      bottom.push(h('span.badge.sxe', t('T{season}:E{num}', { season: last.season, num: last.num })));
       const ep = getProgress(last.ep);
       if (ep && ep.d) bar = h('div.pbar', h('i', { style: { width: Math.min(100, (ep.t / ep.d) * 100) + '%' } }));
     }
@@ -126,7 +127,7 @@ export function rowControls(row) {
   const btns = [];
   const btn = (cls, dir, extra) => {
     const b = h('button.' + cls + (dir < 0 ? '.prev' : '.next'),
-      { type: 'button', title: dir < 0 ? 'Anteriores' : 'Próximos', onclick: () => page(dir), ...extra },
+      { type: 'button', title: dir < 0 ? t('Anteriores') : t('Próximos'), onclick: () => page(dir), ...extra },
       ico(dir < 0 ? 'back' : 'chevronRight'));
     btns.push([b, dir]);
     return b;
@@ -219,14 +220,14 @@ export function vodHome(section) {
     if (!sec.items.length) {
       return {
         el: h('div.page', h('div.center-state', { style: { height: '60vh' } }, ico(section === 'movies' ? 'film' : 'series'),
-          h('h2', `Nenhum${section === 'series' ? 'a' : ''} ${cfg[section].one} nesta lista`),
-          h('p', 'Esta lista só tem canais ao vivo, ou o provedor não liberou esse conteúdo.'))),
+          h('h2', cfg[section].none),
+          h('p', t('Esta lista só tem canais ao vivo, ou o provedor não liberou esse conteúdo.')))),
       };
     }
 
     let cat = params.get('cat') || 'home';
     let cleanup = null;
-    const filter = h('input', { placeholder: 'Filtrar categorias' });
+    const filter = h('input', { placeholder: t('Filtrar categorias') });
     const list = h('div.cat-list');
     const content = h('div.vod-content');
     const root = h('div.live.vod-browse', h('div.cats' + (isPhone() ? '.has-select' : ''), isPhone() ? h('div.cat-bar', catSelect(list)) : null, h('label.filter', ico('search'), filter), list), content);
@@ -236,11 +237,11 @@ export function vodHome(section) {
       const m = matcher(filter.value);
       const go = (id) => ctx.navigate(id === 'home' ? `#/${section}` : `#/${section}?cat=${encodeURIComponent(id)}`);
       const btn = (id, name, n, icn) => h('button.cat-item' + (id === cat ? '.on' : ''), { onclick: () => go(id) },
-        icn ? ico(icn) : null, h('span.name', name), n != null ? h('span.n', n.toLocaleString('pt-BR')) : null);
+        icn ? ico(icn) : null, h('span.name', name), n != null ? h('span.n', n.toLocaleString(locale())) : null);
       const rows = [];
       if (!filter.value) {
         rows.push(
-          btn('home', 'Início', null, section === 'movies' ? 'film' : 'series'),
+          btn('home', t('Início'), null, section === 'movies' ? 'film' : 'series'),
           btn('all', cfg[section].all, visibleItems(section).length, 'tv'),
           // Favoritos e Minha lista ficam em Salvos (o endereço ?cat=fav continua abrindo, para links antigos)
           h('div.cat-sep'),
@@ -421,11 +422,11 @@ export function streamHero(ctx) {
       const page = `#/${cfg.series.detail}?id=${encodeURIComponent(item.id)}`;
       const last = getProgress('s:' + item.id);
       const goOn = last && !last.done
-        ? (isWatched(last.ep) ? 'Próximo episódio' : `Continuar T${last.season}:E${last.num}`)
+        ? (isWatched(last.ep) ? t('Próximo episódio') : t('Continuar T{season}:E{num}', { season: last.season, num: last.num }))
         : null;
       acts.replaceChildren(
         goOn ? h('button.btn.primary.big', { onclick: () => ctx.navigate(page + '&play=1') }, ico('play'), goOn) : null,
-        h('button.btn' + (goOn ? '.big' : '.primary.big'), { onclick: () => ctx.navigate(page) }, ico(goOn ? 'series' : 'play'), 'Ver episódios'),
+        h('button.btn' + (goOn ? '.big' : '.primary.big'), { onclick: () => ctx.navigate(page) }, ico(goOn ? 'series' : 'play'), t('Ver episódios')),
         trailerButton(cardName(item), trailer), laterButton(section, item), favButton(section, item));
     }
     if (at >= 0) {
@@ -559,8 +560,8 @@ function homeContent(section, ctx, scroller, { card = posterCard } = {}) {
     const nav = rowControls(row);
     const el = h('div.shelf',
       h('div.shelf-head', h('h3', title),
-        link ? h('a', { href: link, onclick: (e) => { e.preventDefault(); ctx.navigate(link); } }, 'Ver tudo →') : null,
-        onClear ? h('button.link-btn', { title: 'Tirar todos desta fileira', onclick: () => onClear(el) }, 'Limpar') : null,
+        link ? h('a', { href: link, onclick: (e) => { e.preventDefault(); ctx.navigate(link); } }, t('Ver tudo →')) : null,
+        onClear ? h('button.link-btn', { title: t('Tirar todos desta fileira'), onclick: () => onClear(el) }, t('Limpar')) : null,
         nav.pager),
       nav.body);
     return el;
@@ -570,16 +571,16 @@ function homeContent(section, ctx, scroller, { card = posterCard } = {}) {
   const clearContinueShelf = (el) => {
     const undo = clearContinue(section);
     el.remove();
-    toast('“Continuar assistindo” limpo', 'info', 6000, { label: 'Desfazer', fn: () => { undo(); ctx.rerender(); } });
+    toast(t('“Continuar assistindo” limpo'), 'info', 6000, { label: t('Desfazer'), fn: () => { undo(); ctx.rerender(); } });
   };
 
   // Na página de Filmes e Séries, só "Continuar assistindo" (o histórico). Favoritos e Minha lista ficam em Salvos.
   page.append(...[
-    shelf('Continuar assistindo', section === 'movies' ? continueMovies() : continueSeries(), null, clearContinueShelf),
+    shelf(t('Continuar assistindo'), section === 'movies' ? continueMovies() : continueSeries(), null, clearContinueShelf),
   ].filter(Boolean));
   if (section === 'movies' && sec.items.some((m) => m.added)) {
     const recent = [...visibleItems(section)].sort((a, b) => b.added - a.added).slice(0, 30);
-    const sh = shelf('Adicionados recentemente', recent, `#/${section}?cat=all&sort=new`);
+    const sh = shelf(t('Adicionados recentemente'), recent, `#/${section}?cat=all&sort=new`);
     if (sh) page.append(sh);
   }
 
@@ -606,8 +607,8 @@ function homeContent(section, ctx, scroller, { card = posterCard } = {}) {
     for (const c of cats.slice(next, next + n)) {
       const nav = rowControls(h('div.shelf-row.sk-row', skPosters(Math.min(8, c.count))));
       const el = h('div.shelf',
-        h('div.shelf-head', h('h3', c.name), h('span.faint', c.count.toLocaleString('pt-BR')),
-          h('a', { href: `#/${section}?cat=${encodeURIComponent(c.id)}`, onclick: (e) => { e.preventDefault(); ctx.navigate(`#/${section}?cat=${encodeURIComponent(c.id)}`); } }, 'Ver tudo →'),
+        h('div.shelf-head', h('h3', c.name), h('span.faint', c.count.toLocaleString(locale())),
+          h('a', { href: `#/${section}?cat=${encodeURIComponent(c.id)}`, onclick: (e) => { e.preventDefault(); ctx.navigate(`#/${section}?cat=${encodeURIComponent(c.id)}`); } }, t('Ver tudo →')),
           nav.pager),
         nav.body);
       syncs.set(el, nav.sync);
@@ -634,24 +635,24 @@ function homeContent(section, ctx, scroller, { card = posterCard } = {}) {
 
 function gridContent(section, cat, ctx, scroller, { card = posterCard } = {}) {
   const sec = C()[section];
-  const name = cat === 'all' ? cfg[section].all : cat === 'fav' ? 'Favoritos' : sec.catName.get(cat) || cfg[section].title;
+  const name = cat === 'all' ? cfg[section].all : cat === 'fav' ? t('Favoritos') : sec.catName.get(cat) || cfg[section].title;
   let sort = new URLSearchParams(location.hash.split('?')[1] || '').get('sort') || 'orig';
   let query = '';
   let inc = null;
   const grid = h('div.poster-grid');
   const count = h('span.faint');
-  const filter = h('input', { placeholder: `Filtrar ${cfg[section].many}` });
+  const filter = h('input', { placeholder: cfg[section].filter });
   filter.addEventListener('input', debounce(() => { query = filter.value; fill(); }, 150));
   const chips = h('div.row.sort-chips', { style: { gap: '6px' } });
-  const sorts = [['orig', 'Padrão'], ['az', 'A–Z'], ['year', 'Ano'], ['rating', 'Nota']];
-  if (section === 'movies') sorts.splice(1, 0, ['new', 'Recentes']);
+  const sorts = [['orig', t('Padrão')], ['az', 'A–Z'], ['year', t('Ano')], ['rating', t('Nota')]];
+  if (section === 'movies') sorts.splice(1, 0, ['new', t('Recentes')]);
   const renderChips = () => chips.replaceChildren(...sorts.map(([v, l]) =>
     h('button.chip' + (v === sort ? '.on' : ''), { onclick: () => { sort = v; renderChips(); fill(); } }, l)));
   renderChips();
 
   const page = h('div.page',
     h('div.grid-head',
-      h('button.btn.small.ghost', { onclick: () => ctx.navigate(`#/${section}`) }, ico('back'), 'Início'),
+      h('button.btn.small.ghost', { onclick: () => ctx.navigate(`#/${section}`) }, ico('back'), t('Início')),
       h('h2', { style: { margin: 0, font: '600 20px var(--font-display)' } }, name), count, h('div.grow'),
       h('label.filter', { style: { width: '220px' } }, ico('search'), filter), chips),
     grid);
@@ -663,7 +664,7 @@ function gridContent(section, cat, ctx, scroller, { card = posterCard } = {}) {
       arr = arr.filter((x) => m(x.name));
     }
     const cmp = {
-      az: (a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }),
+      az: (a, b) => a.name.localeCompare(b.name, locale(), { numeric: true }),
       new: (a, b) => (b.added || 0) - (a.added || 0),
       year: (a, b) => (b.year || 0) - (a.year || 0),
       rating: (a, b) => (b.rating || 0) - (a.rating || 0),
@@ -675,8 +676,8 @@ function gridContent(section, cat, ctx, scroller, { card = posterCard } = {}) {
     inc && inc.destroy();
     grid.replaceChildren();
     const arr = items();
-    count.textContent = arr.length.toLocaleString('pt-BR');
-    if (!arr.length) grid.append(h('div.empty', { style: { gridColumn: '1/-1' } }, cat === 'fav' ? 'Nenhum favorito ainda.' : 'Nada encontrado.'));
+    count.textContent = arr.length.toLocaleString(locale());
+    if (!arr.length) grid.append(h('div.empty', { style: { gridColumn: '1/-1' } }, cat === 'fav' ? t('Nenhum favorito ainda.') : t('Nada encontrado.')));
     inc = windowed(grid, arr, (it) => card(section, it, ctx), { root: scroller, batch: TV.on ? 30 : 60 });
   }
   fill();
@@ -687,10 +688,10 @@ function gridContent(section, cat, ctx, scroller, { card = posterCard } = {}) {
 
 function favButton(section, item) {
   const b = h('button.btn', {
-    html: `${starIcon(isFav(section, item.id))}<span>${isFav(section, item.id) ? 'Nos favoritos' : 'Favoritar'}</span>`,
+    html: `${starIcon(isFav(section, item.id))}<span>${isFav(section, item.id) ? t('Nos favoritos') : t('Favoritar')}</span>`,
     onclick: () => {
       const on = toggleFav(section, item.id);
-      b.innerHTML = `${starIcon(on)}<span>${on ? 'Nos favoritos' : 'Favoritar'}</span>`;
+      b.innerHTML = `${starIcon(on)}<span>${on ? t('Nos favoritos') : t('Favoritar')}</span>`;
     },
   });
   return b;
@@ -701,8 +702,8 @@ function laterButton(section, item) {
     const on = isLater(section, item.id);
     b.classList.toggle('seen-on', on);
     b.innerHTML = '';
-    b.append(ico(on ? 'check' : 'plus'), h('span', 'Minha lista'));
-    b.title = on ? 'Tirar da minha lista' : 'Salvar para assistir depois';
+    b.append(ico(on ? 'check' : 'plus'), h('span', t('Minha lista')));
+    b.title = on ? t('Tirar da minha lista') : t('Salvar para assistir depois');
   };
   const b = h('button.btn', { onclick: () => { toggleLater(section, item.id); paint(); } });
   paint();
@@ -716,15 +717,15 @@ function movieActions(movie, version, trailer, refresh, box) {
   const resumable = isStarted(p);
   return [
     h('button.btn.primary.big', { onclick: () => playMovie(movie, version, { onClose: refresh }) }, ico('play'),
-      resumable ? `Continuar de ${p.t < 3600 ? fmtTime(p.t) : fmtClockSec(p.t)}` : 'Assistir'),
-    resumable ? h('button.btn.big', { onclick: () => playMovie(movie, version, { fromStart: true, onClose: refresh }) }, ico('refresh'), 'Do início') : null,
+      resumable ? t('Continuar de {0}', { 0: p.t < 3600 ? fmtTime(p.t) : fmtClockSec(p.t) }) : t('Assistir')),
+    resumable ? h('button.btn.big', { onclick: () => playMovie(movie, version, { fromStart: true, onClose: refresh }) }, ico('refresh'), t('Do início')) : null,
     trailerButton(cardName(movie), trailer),
     // manda o filme para uma TV da rede, de onde parou
     castButton(() => ({ url: version.url, title: cardName(movie), startAt: isStarted(getProgress(movie.id)) ? getProgress(movie.id).t : 0 })),
     laterButton('movies', movie),
     favButton('movies', movie),
     h('button.btn' + (isWatched(movie.id) ? '.seen-on' : ''), {
-      title: isWatched(movie.id) ? 'Clique para desmarcar' : 'Marcar como assistido',
+      title: isWatched(movie.id) ? t('Clique para desmarcar') : t('Marcar como assistido'),
       onclick: () => {
         if (isWatched(movie.id)) clearProgress(movie.id);
         else {
@@ -734,7 +735,7 @@ function movieActions(movie, version, trailer, refresh, box) {
         refresh();
         if (TV.on || KB.on) focusEl(box.querySelector('.btn.primary'));
       },
-    }, ico('check'), isWatched(movie.id) ? 'Assistido' : 'Marcar como assistido'),
+    }, ico('check'), isWatched(movie.id) ? t('Assistido') : t('Marcar como assistido')),
   ];
 }
 
@@ -775,14 +776,14 @@ function heroBase(item, section, ctx) {
     );
     if (info.plot) plot.textContent = info.plot;
     const cr = [];
-    if (info.director) cr.push(`Direção: ${info.director}`);
-    if (info.cast) cr.push(`Elenco: ${info.cast}`);
+    if (info.director) cr.push(t('Direção: {director}', { director: info.director }));
+    if (info.cast) cr.push(t('Elenco: {cast}', { cast: info.cast }));
     credits.textContent = cr.join('  ·  ');
     if (info.backdrop) setArt(info.backdrop, true);
   };
   fillMeta();
   // Voltar visível (PC e celular não têm a tecla do controle; na TV ela também funciona)
-  const back = h('button.btn.small.ghost.detail-back', { type: 'button', onclick: () => ctx.back(`#/${section}`) }, ico('back'), 'Voltar');
+  const back = h('button.btn.small.ghost.detail-back', { type: 'button', onclick: () => ctx.back(`#/${section}`) }, ico('back'), t('Voltar'));
   const inner = h('div.inner', back,
     h('div.hero', poster, h('div', { style: { flex: 1, minWidth: 0 } }, h('h2', cardName(item)), meta, versions, plot, credits, acts)));
   return {
@@ -805,7 +806,7 @@ function youtubeId(v) {
 function trailerButton(name, value) {
   const id = youtubeId(value);
   if (!id) return null;
-  return h('button.btn', { title: 'Ver o trailer', onclick: () => openTrailer(name, id) }, ico('play'), 'Trailer');
+  return h('button.btn', { title: t('Ver o trailer'), onclick: () => openTrailer(name, id) }, ico('play'), t('Trailer'));
 }
 
 // Trailers vêm mixados bem alto: começam mudos e, quando o player responde, o som entra num nível moderado.
@@ -815,7 +816,7 @@ function openTrailer(name, id) {
   const frame = h('iframe', {
     src: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&rel=0&playsinline=1&modestbranding=1` +
       `&iv_load_policy=3&enablejsapi=1&origin=${origin}`,
-    title: `Trailer de ${name}`,
+    title: t('Trailer de {name}', { name }),
     allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
     allowfullscreen: true,
   });
@@ -835,7 +836,7 @@ function openTrailer(name, id) {
     try { frame.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'trailer', channel: 'widget' }), '*'); } catch {}
   });
   // fechar remove o iframe: o vídeo para e o player sai da memória
-  modal(`Trailer · ${name}`, h('div.trailer-box', frame), {
+  modal(t('Trailer · {name}', { name }), h('div.trailer-box', frame), {
     cls: 'trailer',
     onClose: () => { window.removeEventListener('message', onMsg); frame.remove(); },
   });
@@ -845,7 +846,7 @@ function openTrailer(name, id) {
 function versionChips(container, labels, current, onPick, names = {}) {
   container.replaceChildren();
   if (labels.length < 2) return;
-  container.append(h('span.lbl', 'Versão'));
+  container.append(h('span.lbl', t('Versão')));
   for (const l of labels) {
     container.append(h('button.chip' + (l === current ? '.on' : ''), { onclick: () => onPick(l) }, names[l] || l));
   }
@@ -853,14 +854,14 @@ function versionChips(container, labels, current, onPick, names = {}) {
 
 
 function lockedState() {
-  return h('div.center-state', ico('lock'), h('h2', 'Conteúdo bloqueado'),
-    h('p', 'O controle dos pais está ativo. Para liberar, vá em Configurações → Controle dos pais.'));
+  return h('div.center-state', ico('lock'), h('h2', t('Conteúdo bloqueado')),
+    h('p', t('O controle dos pais está ativo. Para liberar, vá em Configurações → Controle dos pais.')));
 }
 
 export function movieView(params, ctx) {
   const movie = C().movies.byId.get(params.get('id'));
-  ctx.setTitle('Filmes');
-  if (!movie) return { el: h('div.center-state', h('h2', 'Filme não encontrado'), h('p', 'Ele pode ter saído da lista.')) };
+  ctx.setTitle(t('Filmes'));
+  if (!movie) return { el: h('div.center-state', h('h2', t('Filme não encontrado')), h('p', t('Ele pode ter saído da lista.'))) };
   if (adultLocked() && isAdultItem('movies', movie.id)) return { el: lockedState() };
   const d = heroBase(movie, 'movies', ctx);
   let version = preferredVersion(movie.versions);
@@ -899,8 +900,8 @@ function fmtClockSec(t) {
 
 export function serieView(params, ctx) {
   const serie = C().series.byId.get(params.get('id'));
-  ctx.setTitle('Séries');
-  if (!serie) return { el: h('div.center-state', h('h2', 'Série não encontrada'), h('p', 'Ela pode ter saído da lista.')) };
+  ctx.setTitle(t('Séries'));
+  if (!serie) return { el: h('div.center-state', h('h2', t('Série não encontrada')), h('p', t('Ela pode ter saído da lista.'))) };
   if (adultLocked() && isAdultItem('series', serie.id)) return { el: lockedState() };
   const d = heroBase(serie, 'series', ctx);
   const seasonsBar = h('div.seasons');
@@ -966,13 +967,13 @@ export function serieView(params, ctx) {
   function renderActs() {
     const lastNow = getProgress('s:' + serie.id);
     const flat = flatEps();
-    const code = (x) => `T${x.season}:E${x.ep.num}`;
-    let target = flat[0] ? { ...flat[0], label: `Assistir ${code(flat[0])}` } : null;
+    const code = (x) => t('T{season}:E{num}', { season: x.season, num: x.ep.num });
+    let target = flat[0] ? { ...flat[0], label: t('Assistir {0}', { 0: code(flat[0]) }) } : null;
     if (lastNow) {
       const i = flat.findIndex((x) => x.season === lastNow.season && x.ep.id === lastNow.ep);
-      if (i >= 0 && !isWatched(flat[i].ep.id)) target = { ...flat[i], label: `Continuar ${code(flat[i])}` };
-      else if (i >= 0 && flat[i + 1]) target = { ...flat[i + 1], label: `Próximo: ${code(flat[i + 1])}`, fromStart: true };
-      else if (i >= 0) target = { ...flat[0], label: 'Assistir de novo', fromStart: true };
+      if (i >= 0 && !isWatched(flat[i].ep.id)) target = { ...flat[i], label: t('Continuar {0}', { 0: code(flat[i]) }) };
+      else if (i >= 0 && flat[i + 1]) target = { ...flat[i + 1], label: t('Próximo: {0}', { 0: code(flat[i + 1]) }), fromStart: true };
+      else if (i >= 0) target = { ...flat[0], label: t('Assistir de novo'), fromStart: true };
     }
     d.acts.replaceChildren(
       target ? h('button.btn.primary.big', { onclick: () => play(target.season, target.ep.id, { fromStart: !!target.fromStart }) }, ico('play'), target.label) : null,
@@ -1012,7 +1013,7 @@ export function serieView(params, ctx) {
     seasonsBar.replaceChildren(...seasons.map((s) => {
       const seen = s.eps.filter((e) => isWatched(e.id)).length;
       return h('button.chip' + (s.num === season ? '.on' : ''), { onclick: () => { season = s.num; renderSeasons(); renderEps(); } },
-        `Temporada ${s.num}`, h('span.faint', seen ? ` · ${seen}/${s.eps.length}` : ` · ${s.eps.length}`), seen === s.eps.length && seen ? ' ✓' : '');
+        t('Temporada {num}', { num: s.num }), h('span.faint', seen ? ` · ${seen}/${s.eps.length}` : ` · ${s.eps.length}`), seen === s.eps.length && seen ? ' ✓' : '');
     }));
   }
 
@@ -1029,17 +1030,17 @@ export function serieView(params, ctx) {
       th.append(h('div.play', ico('play')), h('span.badge.epn', `E${ep.num}`)); // número na imagem: só no celular (CSS)
       if (watched && !stopped) th.append(h('span.badge.seen.seen-mark', '✓ Assistido'));
       const hasVersion = !!serieVersions || ep.versions.some((v) => v.label === versionLabel);
-      const meta = [ep.dur ? fmtDur(ep.dur) : null, stopped ? `Parou em ${fmtTime(p.t)}` : watched ? 'Assistido' : null].filter(Boolean).join(' · ');
+      const meta = [ep.dur ? fmtDur(ep.dur) : null, stopped ? t('Parou em {0}', { 0: fmtTime(p.t) }) : watched ? t('Assistido') : null].filter(Boolean).join(' · ');
       const row = h('div.ep' + (watched && !stopped ? '.watched' : ''), { onclick: () => play(s.num, ep.id) },
         h('div.n', String(ep.num)),
         th,
         h('div.info',
-          h('div.t', ep.title, !hasVersion && ep.versions.length ? h('span.faint', `  · só ${ep.versions.map((v) => v.label).join('/')}`) : null),
+          h('div.t', ep.title, !hasVersion && ep.versions.length ? h('span.faint', '  · ' + t('só {0}', { 0: ep.versions.map((v) => versionName(v.label)).join('/') })) : null),
           h('div.faint', { style: { fontSize: '12px' } }, meta),
           ep.plot ? h('div.d', ep.plot) : null,
           stopped ? h('div.bar', h('i', { style: { width: r * 100 + '%' } })) : null),
         h('button.icon-btn.seen-btn' + (watched ? '.on' : ''), {
-          title: watched ? 'Desmarcar como assistido' : 'Marcar como assistido',
+          title: watched ? t('Desmarcar como assistido') : t('Marcar como assistido'),
           onclick: (e) => { e.stopPropagation(); toggleWatched(s, ep); },
         }, ico('check')));
       row.dataset.ep = ep.id;
@@ -1066,7 +1067,7 @@ export function serieView(params, ctx) {
       renderVersions();
       renderActs();
       seasonsBar.replaceChildren();
-      epsEl.replaceChildren(h('div.empty', 'Nenhum episódio disponível.'));
+      epsEl.replaceChildren(h('div.empty', t('Nenhum episódio disponível.')));
       return false;
     }
     renderAll();
@@ -1084,7 +1085,7 @@ export function serieView(params, ctx) {
       }
     } catch (e) {
       d.settleArt();
-      epsEl.replaceChildren(h('div.error-box', 'Não foi possível carregar os episódios: ' + e.message));
+      epsEl.replaceChildren(h('div.error-box', t('Não foi possível carregar os episódios: ') + tr(e.message)));
     }
   }
   renderVersions();

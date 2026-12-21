@@ -1,5 +1,6 @@
 // Player: escolhe o motor (hls.js / mpegts.js / nativo), tenta de novo em falhas,
 // controla áudio, legenda (renderizada pelo app), qualidade e versão.
+import { t, locale, tr } from '../core/i18n.js';
 import { h, ico, fmtTime, toast } from '../core/util.js';
 import { icon } from '../core/icons.js';
 import { flushSaves, S, C, setSetting, api, learnAudio, versionNames, activeList, workingServers } from '../core/store.js';
@@ -13,19 +14,19 @@ import { debugSection, tone } from '../core/debug.js';
 import { remuxStatus, remuxReady, remuxOffered, remuxSize, installRemux, probeMedia, browserAudio, RemuxVideo } from './remux.js';
 
 const LANGS = {
-  pt: 'Português', por: 'Português', pob: 'Português (BR)', 'pt-br': 'Português (BR)', en: 'Inglês', eng: 'Inglês',
-  es: 'Espanhol', spa: 'Espanhol', fr: 'Francês', fre: 'Francês', fra: 'Francês', de: 'Alemão', ger: 'Alemão', deu: 'Alemão',
-  it: 'Italiano', ita: 'Italiano', ja: 'Japonês', jpn: 'Japonês', ko: 'Coreano', kor: 'Coreano', und: 'Indefinido',
+  pt: t('Português'), por: t('Português'), pob: t('Português (BR)'), 'pt-br': t('Português (BR)'), en: t('Inglês'), eng: t('Inglês'),
+  es: t('Espanhol'), spa: t('Espanhol'), fr: t('Francês'), fre: t('Francês'), fra: t('Francês'), de: t('Alemão'), ger: t('Alemão'), deu: t('Alemão'),
+  it: t('Italiano'), ita: t('Italiano'), ja: t('Japonês'), jpn: t('Japonês'), ko: t('Coreano'), kor: t('Coreano'), und: t('Indefinido'),
 };
 const isPt = (t) => /^(pt|por|pob)/i.test(t.lang || '') || /portug|dublad|brasil/i.test(t.name || '');
 const isEn = (t) => /^(en|eng)\b/i.test(t.lang || '') || /english|ingl[eê]s/i.test(t.name || '');
 
-function trackLabel(t, i) {
-  const lang = (t.lang || '').toLowerCase();
+function trackLabel(tk, i) {
+  const lang = (tk.lang || '').toLowerCase();
   const nice = LANGS[lang] || LANGS[lang.split('-')[0]];
-  const name = t.name && !/^(audio|subs?|track)\s*\d*$/i.test(t.name) ? t.name : '';
+  const name = tk.name && !/^(audio|subs?|track)\s*\d*$/i.test(tk.name) ? tk.name : '';
   if (name && nice && !name.toLowerCase().includes(nice.toLowerCase().slice(0, 4))) return `${name} (${nice})`;
-  return name || nice || `Faixa ${i + 1}`;
+  return name || nice || t('Faixa {0}', { 0: i + 1 });
 }
 
 // Os tocadores de HLS e de TS (uns 630 KB) só carregam quando um vídeo vai tocar: ler os dois a cada abertura do
@@ -90,12 +91,12 @@ const NATIVE_FIRST = /\.(mkv|avi|wmv|flv)$/;
 
 // Nomes curtos dos formatos para a linha "Reprodução" do menu.
 const CODECS = {
-  'video/avc': 'H.264', 'video/hevc': 'H.265', 'video/dolby-vision': 'Dolby Vision', 'video/av01': 'AV1', 'video/x-vnd.on2.vp9': 'VP9',
+  'video/avc': 'H.264', 'video/hevc': 'H.265', 'video/dolby-vision': t('Dolby Vision'), 'video/av01': 'AV1', 'video/x-vnd.on2.vp9': 'VP9',
   'video/mpeg2': 'MPEG-2', 'video/mp4v-es': 'MPEG-4',
-  'audio/mp4a-latm': 'AAC', 'audio/ac3': 'AC3', 'audio/eac3': 'E-AC3', 'audio/eac3-joc': 'E-AC3 Atmos', 'audio/vnd.dts': 'DTS',
-  'audio/vnd.dts.hd': 'DTS-HD', 'audio/true-hd': 'TrueHD', 'audio/mpeg': 'MP3', 'audio/opus': 'Opus', 'audio/vorbis': 'Vorbis', 'audio/flac': 'FLAC',
+  'audio/mp4a-latm': 'AAC', 'audio/ac3': 'AC3', 'audio/eac3': 'E-AC3', 'audio/eac3-joc': t('E-AC3 Atmos'), 'audio/vnd.dts': 'DTS',
+  'audio/vnd.dts.hd': 'DTS-HD', 'audio/true-hd': 'TrueHD', 'audio/mpeg': 'MP3', 'audio/opus': t('Opus'), 'audio/vorbis': t('Vorbis'), 'audio/flac': 'FLAC',
 };
-const channels = (n) => (n > 2 ? `${n - 1}.1` : n === 2 ? 'estéreo' : n === 1 ? 'mono' : '');
+const channels = (n) => (n > 2 ? `${n - 1}.1` : n === 2 ? t('estéreo') : n === 1 ? 'mono' : '');
 
 function detectEngine(url, live) {
   const path = String(url).split(/[?#]/)[0].toLowerCase();
@@ -125,9 +126,9 @@ function videoOrientation(want) {
 // estava funcionando bem). No celular a tela segue o vídeo sozinha (_orient). Para religar: true.
 const ROTATE_ENABLED = false;
 // Girar a imagem (vídeo gravado deitado, ou para ver de outro jeito)
-const ROTATIONS = [[0, 'Normal'], [90, '90° para a direita'], [180, 'De cabeça para baixo'], [270, '90° para a esquerda']];
+const ROTATIONS = [[0, t('Normal')], [90, t('90° para a direita')], [180, t('De cabeça para baixo')], [270, t('90° para a esquerda')]];
 // Tela do celular no vídeo: automática segue o formato do vídeo (vertical em pé, horizontal deitada)
-const SCREENS = [['auto', 'Automática (segue o vídeo)'], ['portrait', 'Em pé'], ['landscape', 'Deitada']];
+const SCREENS = [['auto', t('Automática (segue o vídeo)')], ['portrait', t('Em pé')], ['landscape', t('Deitada')]];
 const phoneScreen = () => !TV.on && isTouch();
 
 // Servidores reservas da lista ativa (mesma conta em outros endereços): o link do vídeo começa pela base de um
@@ -179,20 +180,20 @@ export class Player {
     this._applySubStyle();
 
     this.titleEl = h('div.ptitle', o.title || '');
-    this.btnPlay = this._btn('pause', 'Reproduzir/Pausar (Espaço)', () => this.togglePlay());
-    this.btnMute = this._btn('volume', 'Mudo (M)', () => this.toggleMute());
+    this.btnPlay = this._btn('pause', t('Reproduzir/Pausar (Espaço)'), () => this.togglePlay());
+    this.btnMute = this._btn('volume', t('Mudo (M)'), () => this.toggleMute());
     this.volRange = h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: this.video.volume });
     this.volRange.addEventListener('input', () => {
       this.video.volume = +this.volRange.value;
       this.video.muted = this.video.volume === 0;
     });
-    this.btnFs = this._btn('fullscreen', 'Tela cheia (F)', () => this.toggleFullscreen());
-    this.btnGear = this._btn('audioLang', ROTATE_ENABLED ? 'Versão, áudio e qualidade' : 'Versão, áudio, qualidade e tamanho da imagem', (e) => {
+    this.btnFs = this._btn('fullscreen', t('Tela cheia (F)'), () => this.toggleFullscreen());
+    this.btnGear = this._btn('audioLang', ROTATE_ENABLED ? t('Versão, áudio e qualidade') : t('Versão, áudio, qualidade e tamanho da imagem'), (e) => {
       e.stopPropagation();
       this.toggleMenu('settings');
     });
     // como nos streamings: legenda num botão próprio, ao lado da engrenagem (versão e áudio), perto do volume
-    this.btnAV = this._btn('cc', 'Legendas', (e) => {
+    this.btnAV = this._btn('cc', t('Legendas'), (e) => {
       e.stopPropagation();
       this.toggleMenu('av');
     });
@@ -201,17 +202,17 @@ export class Player {
     this.rot = 0;
     this.screenMode = 'auto';
     this.fill = false; // preencher a tela (corta as bordas) em vez de mostrar a imagem inteira
-    this.btnRot = this._btn('rotate', phoneScreen() ? 'Girar, preencher e posição da tela' : 'Girar e preencher (R)', (e) => {
+    this.btnRot = this._btn('rotate', phoneScreen() ? t('Girar, preencher e posição da tela') : t('Girar e preencher (R)'), (e) => {
       e.stopPropagation();
       this.toggleMenu('rotate');
     });
     // PC e celular: mandar o vídeo para uma TV da rede (Chromecast/Android TV pelo Cast, LG e outras pelo DLNA)
-    this.btnCast = this._btn('cast', 'Assistir na TV', (e) => {
+    this.btnCast = this._btn('cast', t('Assistir na TV'), (e) => {
       e.stopPropagation();
       this.toggleMenu('cast');
     });
     this.timeEl = h('span.ptime');
-    this.btnNext = o.next ? h('button.btn.small', { onclick: () => this._goNext(), title: 'Próximo episódio' }, ico('next'), 'Próximo') : null;
+    this.btnNext = o.next ? h('button.btn.small', { onclick: () => this._goNext(), title: t('Próximo episódio') }, ico('next'), t('Próximo')) : null;
 
     let seek = null;
     if (!o.live) {
@@ -230,14 +231,14 @@ export class Player {
 
     const left = [this.btnPlay];
     if (!o.live) {
-      left.push(this._holdBtn('back10', 'Voltar 10 segundos (segure para ir mais rápido)', -1));
-      left.push(this._holdBtn('fwd10', 'Avançar 10 segundos (segure para ir mais rápido)', 1));
+      left.push(this._holdBtn('back10', t('Voltar 10 segundos (segure para ir mais rápido)'), -1));
+      left.push(this._holdBtn('fwd10', t('Avançar 10 segundos (segure para ir mais rápido)'), 1));
     }
     // ao vivo na TV já é tela cheia, e o menu seria quase só legenda, que canais não têm
     const liveTv = TV.on && o.live;
     left.push(h('div.vol', this.btnMute, this.volRange));
     if (!liveTv) left.push(this.btnAV, this.btnGear);
-    left.push(o.live ? h('span.badge.onair.live-badge', 'AO VIVO') : this.timeEl);
+    left.push(o.live ? h('span.badge.onair.live-badge', t('AO VIVO')) : this.timeEl);
 
     // Tela cheia: no ao vivo (no PC ele toca numa janela ao lado da lista) e nos filmes e séries onde o player só
     // ocupa a janela (PC, navegador). Na TV e no app Android os filmes já abrem na tela toda: lá o botão não aparece.
@@ -246,7 +247,7 @@ export class Player {
     this.bottom = h('div.pbottom', seek, this.prow);
 
     const top = [];
-    if (o.onBack) top.push(this._btn('back', 'Voltar (Esc)', () => o.onBack()));
+    if (o.onBack) top.push(this._btn('back', t('Voltar (Esc)'), () => o.onBack()));
     top.push(this.titleEl);
     this.top = h('div.ptop', top);
 
@@ -268,7 +269,7 @@ export class Player {
     this.noImageTitle = h('b');
     this.noImageText = h('span');
     this.noImageEl = h('div.no-image.hidden', { role: 'status' },
-      h('button.no-image-x', { title: 'Fechar aviso', 'aria-label': 'Fechar aviso', tabindex: '-1', onclick: (e) => { e.stopPropagation(); this._hideNoImage(); } }, '×'),
+      h('button.no-image-x', { title: t('Fechar aviso'), 'aria-label': t('Fechar aviso'), tabindex: '-1', onclick: (e) => { e.stopPropagation(); this._hideNoImage(); } }, '×'),
       this.noImageTitle, this.noImageText);
     this.root = h('div.player.ctrl-visible', this.video, this.subsEl, h('div.shade'), this.netTag, this.noImageEl, this.cover, this.top, this.center, this.flashEl, this.ppEl, this.bottom, this.menu, this.errorEl);
     this.root._player = this; // o Voltar do app acha o player em tela cheia por aqui
@@ -277,7 +278,7 @@ export class Player {
   }
 
   _btn(name, title, fn) {
-    const b = h('button.pbtn', { title, onclick: fn });
+    const b = h('button.pbtn', { title, 'data-btn': name, onclick: fn });
     b.innerHTML = icon(name);
     return b;
   }
@@ -329,7 +330,7 @@ export class Player {
         this.serverToast = true;
         const l = activeList();
         if (l) workingServers.set(l.id, this.serverBase[1]);
-        toast(`Tocando pelo servidor ${this.serverBase[1].replace(/^https?:\/\//, '')}: o anterior não respondeu.`, 'info', 6000);
+        toast(t('Tocando pelo servidor {0}: o anterior não respondeu.', { 0: this.serverBase[1].replace(/^https?:\/\//, '') }), 'info', 6000);
       }
       this._spin(false);
       this._netStall(false);
@@ -490,11 +491,11 @@ export class Player {
   _showNoImage() {
     const live = this.opts.live;
     const fmt = this.exo && this.exo.playing && this.exo.playing.videoOff;
-    const name = fmt ? (/hevc|265/i.test(fmt) ? 'H.265' : /av01|av1/i.test(fmt) ? 'AV1' : /vp9/i.test(fmt) ? 'VP9' : /dolby/i.test(fmt) ? 'Dolby Vision' : '') : '';
+    const name = fmt ? (/hevc|265/i.test(fmt) ? 'H.265' : /av01|av1/i.test(fmt) ? 'AV1' : /vp9/i.test(fmt) ? 'VP9' : /dolby/i.test(fmt) ? t('Dolby Vision') : '') : '';
     const vs = this.opts.versions;
-    this.noImageTitle.textContent = live ? 'Este canal está sem imagem neste aparelho' : 'Este vídeo está sem imagem neste aparelho';
-    this.noImageText.textContent = (name ? `Ele não abre vídeo ${name}. ` : '') +
-      (!live && vs && vs.length > 1 ? 'Tente outra versão no botão de áudio. ' : '') + 'O áudio continua tocando.';
+    this.noImageTitle.textContent = live ? t('Este canal está sem imagem neste aparelho') : t('Este vídeo está sem imagem neste aparelho');
+    this.noImageText.textContent = (name ? t('Ele não abre vídeo {name}. ', { name }) : '') +
+      (!live && vs && vs.length > 1 ? t('Tente outra versão no botão de áudio. ') : '') + t('O áudio continua tocando.');
     this.noImageEl.classList.remove('hidden');
     clearTimeout(this._noImgHide);
     this._noImgHide = setTimeout(() => this._hideNoImage(), 12000);
@@ -619,11 +620,11 @@ export class Player {
     this._spin(false);
     this.errorEl.replaceChildren(
       ico('tv'),
-      h('h3', `Agora está tocando em ${by}`),
-      h('p', 'A conta foi usada em outro aparelho e a reprodução parou aqui.'),
+      h('h3', t('Agora está tocando em {by}', { by })),
+      h('p', t('A conta foi usada em outro aparelho e a reprodução parou aqui.')),
       h('div.acts',
-        this.opts.onBack ? h('button.btn', { onclick: () => this.opts.onBack() }, 'Voltar') : null,
-        h('button.btn.primary', { onclick: () => this.load({ ...this.src, startAt: this.opts.live ? 0 : at }) }, ico('play'), 'Assistir aqui')),
+        this.opts.onBack ? h('button.btn', { onclick: () => this.opts.onBack() }, t('Voltar')) : null,
+        h('button.btn.primary', { onclick: () => this.load({ ...this.src, startAt: this.opts.live ? 0 : at }) }, ico('play'), t('Assistir aqui'))),
     );
     this.errorEl.classList.remove('hidden');
     if (TV.on) focusEl(this.errorEl.querySelector('.btn.primary'));
@@ -793,12 +794,12 @@ export class Player {
     this._spin(false);
     const mb = Math.round(remuxSize() / 1048576);
     const bar = h('div.dl-bar', h('i'));
-    const msg = h('p', `O áudio deste vídeo (AC3, DTS ou parecido) não toca no navegador. O IPTVKZ pode baixar um componente de vídeo${mb > 1 ? ` de ${mb} MB` : ''}, uma vez só, e vídeos assim passam a tocar aqui mesmo.`);
+    const msg = h('p', t('O áudio deste vídeo (AC3, DTS ou parecido) não toca no navegador. O IPTVKZ pode baixar um componente de vídeo{0}, uma vez só, e vídeos assim passam a tocar aqui mesmo.', { 0: mb > 1 ? ` de ${mb} MB` : '' }));
     const go = h('button.btn.primary', {
       onclick: async () => {
         go.disabled = true;
         later.disabled = true;
-        msg.textContent = 'Baixando o componente de vídeo...';
+        msg.textContent = t('Baixando o componente de vídeo...');
         bar.classList.add('on');
         try {
           await installRemux((st) => { bar.firstChild.style.transform = `scaleX(${st.progress || 0})`; });
@@ -808,20 +809,20 @@ export class Player {
           this.attempts = 0;
           this._start(this.currentUrl());
         } catch (err) {
-          msg.textContent = `Não deu para baixar o componente: ${err.message}`;
+          msg.textContent = t('Não deu para baixar o componente: {message}', { message: tr(err.message) });
           go.disabled = false;
           later.disabled = false;
         }
       },
-    }, ico('download'), 'Baixar e tocar');
+    }, ico('download'), t('Baixar e tocar'));
     const later = h('button.btn', {
       onclick: () => {
         this.remuxDeclined = true;
         this._hideError();
         this._start(this.currentUrl()); // segue sem som / mostra o erro de formato
       },
-    }, 'Agora não');
-    this.errorEl.replaceChildren(ico('download'), h('h3', 'Falta um componente para este vídeo'), msg, bar, h('div.acts', later, go));
+    }, t('Agora não'));
+    this.errorEl.replaceChildren(ico('download'), h('h3', t('Falta um componente para este vídeo')), msg, bar, h('div.acts', later, go));
     this.errorEl.classList.remove('hidden');
     if (TV.on) focusEl(go);
   }
@@ -873,13 +874,13 @@ export class Player {
     if (this.imgTrying) return this._nextImageRoute(); // a tentativa de recuperar a imagem falhou: próxima
     if (kind === 'format' && this.engine !== 'exo' && nativeVideoAvailable()) return this._toNative();
     if (kind === 'format' && this.engine !== 'remux' && !this.remuxDeclined && remuxOffered()) return this._toRemux();
-    const t = this.video.currentTime;
-    if (!this.opts.live && t > 1) this.resumeAt = t;
+    const at = this.video.currentTime;
+    if (!this.opts.live && at > 1) this.resumeAt = at;
 
     if (kind !== 'format' && this.attempts < (kind === 'timeout' ? 1 : 2)) {
       this.attempts++;
       this._spin(true);
-      this._tag(this.opts.live ? 'Reconectando ao canal...' : 'Reconectando ao servidor da lista...');
+      this._tag(this.opts.live ? t('Reconectando ao canal...') : t('Reconectando ao servidor da lista...'));
       clearTimeout(this._retryT);
       this._retryT = setTimeout(() => !this.destroyed && this._start(this.currentUrl()), 1200 * this.attempts);
       return;
@@ -887,7 +888,7 @@ export class Player {
     if (this.src.alt && !this.usingAlt) {
       this.usingAlt = true;
       this.attempts = 0;
-      this._tag('Tentando outro link do mesmo título...');
+      this._tag(t('Tentando outro link do mesmo título...'));
       this._start(this.currentUrl());
       return;
     }
@@ -901,7 +902,7 @@ export class Player {
         this.usingAlt = false;
         this.attempts = 0;
         this.serverToast = false;
-        this._tag(`Tentando outro servidor da lista (${next[1].replace(/^https?:\/\//, '')})...`);
+        this._tag(t('Tentando outro servidor da lista ({0})...', { 0: next[1].replace(/^https?:\/\//, '') }));
         this._start(this.currentUrl());
         return;
       }
@@ -932,20 +933,20 @@ export class Player {
     const leave = this.opts.onBack || this.opts.onCancel;
     const fmt = kind === 'format';
     const slow = kind === 'timeout';
-    const title = fmt ? 'Este aparelho não toca este formato' : this.opts.live ? 'Canal indisponível' : slow ? 'O servidor da lista não mandou o vídeo' : 'Não foi possível carregar';
+    const title = fmt ? t('Este aparelho não toca este formato') : this.opts.live ? t('Canal indisponível') : slow ? t('O servidor da lista não mandou o vídeo') : t('Não foi possível carregar');
     const text = fmt
-      ? 'Isso é comum com MKV, áudio AC3/E-AC3 ou vídeo H.265. Tente outra versão do título, se houver, ou assista em outro aparelho.'
+      ? t('Isso é comum com MKV, áudio AC3/E-AC3 ou vídeo H.265. Tente outra versão do título, se houver, ou assista em outro aparelho.')
       : slow
-        ? 'O servidor aceitou o pedido, mas o vídeo não chegou. Costuma ser sobrecarga do provedor ou link fora do ar. Tente de novo em instantes.'
-        : 'O canal pode estar fora do ar, ou o servidor da lista recusou a conexão. Tente de novo em instantes.';
+        ? t('O servidor aceitou o pedido, mas o vídeo não chegou. Costuma ser sobrecarga do provedor ou link fora do ar. Tente de novo em instantes.')
+        : t('O canal pode estar fora do ar, ou o servidor da lista recusou a conexão. Tente de novo em instantes.');
     this.errorEl.replaceChildren(
       ico('alert'),
       h('h3', title),
       h('p', text),
       h('div.acts',
         // sair também: só "Tentar de novo" deixava a pessoa presa nesta tela
-        leave ? h('button.btn', { onclick: () => leave() }, ico('back'), 'Voltar') : null,
-        h('button.btn.primary', { onclick: () => this.retry() }, ico('refresh'), 'Tentar de novo')),
+        leave ? h('button.btn', { onclick: () => leave() }, ico('back'), t('Voltar')) : null,
+        h('button.btn.primary', { onclick: () => this.retry() }, ico('refresh'), t('Tentar de novo'))),
     );
     this.errorEl.classList.remove('hidden');
     clearTimeout(this._netT);
@@ -1012,18 +1013,18 @@ export class Player {
         if (this.scrub || (this._isDragging && this._isDragging()) || Date.now() - (this._seekAt || 0) < 12000) return this._netStall(true);
         const who = await this._whoIsSlow();
         if (this.destroyed || !this.errorEl.classList.contains('hidden') || (!this.video.paused && this.video.readyState >= 3)) return; // já voltou sozinho
-        const what = this.opts.live ? 'o canal' : 'o vídeo';
-        if (who === 'off') this._tag('Sem internet. Confira o Wi-Fi', 'bad');
-        else if (who === 'slow') this._tag(`Internet lenta. Carregando ${what}...`);
-        else if (!this.hadFrame) this._tag('O servidor da lista está demorando. Aguarde...');
-        else this._tag('Servidor da lista oscilando. Aguarde...');
+        const what = this.opts.live ? t('o canal') : t('o vídeo');
+        if (who === 'off') this._tag(t('Sem internet. Confira o Wi-Fi'), 'bad');
+        else if (who === 'slow') this._tag(t('Internet lenta. Carregando {what}...', { what }));
+        else if (!this.hadFrame) this._tag(t('O servidor da lista está demorando. Aguarde...'));
+        else this._tag(t('Servidor da lista oscilando. Aguarde...'));
         // folga: travadinhas curtas, servidores lentos para abrir e o carregamento depois de mexer na barra
         // (o provedor precisa achar o novo ponto do vídeo) não são internet ruim
       }, !this.hadFrame || Date.now() - (this._seekAt || 0) < 15000 ? 12000 : 6000);
     } else if (!this.netTag.classList.contains('hidden')) {
       // abriu agora (primeiro quadro): só sai; voltou depois de travar: confirma
       if (!this.hadFrame) return this._tagOff(600);
-      this._tag(this.opts.live ? 'Voltou' : 'Voltou a tocar', 'ok');
+      this._tag(this.opts.live ? t('Voltou') : t('Voltou a tocar'), 'ok');
       this._tagOff(2500);
     }
   }
@@ -1135,7 +1136,7 @@ export class Player {
     if (this.rot) this.root.dataset.rot = this.rot; else delete this.root.dataset.rot;
     this.root.style.setProperty('--rot', this.rot + 'deg');
     this._fitRotation();
-    if (this.exo && !this.exo.rotate(this.rot) && this.rot) toast('Atualize o app para girar este vídeo', 'error');
+    if (this.exo && !this.exo.rotate(this.rot) && this.rot) toast(t('Atualize o app para girar este vídeo'), 'error');
     this._orient();
   }
 
@@ -1143,7 +1144,7 @@ export class Player {
   setFill(on) {
     this.fill = !!on;
     if (this.fill) this.root.dataset.fit = 'cover'; else delete this.root.dataset.fit;
-    if (this.exo && !this.exo.fit(this.fill) && this.fill) toast('Atualize o app para preencher a tela', 'error');
+    if (this.exo && !this.exo.fit(this.fill) && this.fill) toast(t('Atualize o app para preencher a tela'), 'error');
   }
 
   // De lado (90° e 270°), a imagem usa a altura do player como largura e a largura como altura
@@ -1156,20 +1157,20 @@ export class Player {
   // Imagem inteira ou cobrindo a tela: no menu Girar ou, com ele desligado, no da engrenagem
   _renderFill(m, opt, title) {
     m.append(h('div.sep'), h('h4', title));
-    m.append(opt('Imagem inteira', !this.fill, () => { this.setFill(false); this._renderMenu(); }));
-    m.append(opt('Preencher a tela (corta as bordas)', this.fill, () => { this.setFill(true); this._renderMenu(); }));
+    m.append(opt(t('Imagem inteira'), !this.fill, () => { this.setFill(false); this._renderMenu(); }));
+    m.append(opt(t('Preencher a tela (corta as bordas)'), this.fill, () => { this.setFill(true); this._renderMenu(); }));
   }
 
   _renderRotate(m, opt) {
-    m.append(h('h4', 'Girar'));
+    m.append(h('h4', t('Girar')));
     for (const [deg, label] of ROTATIONS) m.append(opt(label, this.rot === deg, () => { this.setRotation(deg); this._renderMenu(); }));
-    this._renderFill(m, opt, 'Tamanho');
+    this._renderFill(m, opt, t('Tamanho'));
     if (!phoneScreen()) return;
-    m.append(h('div.sep'), h('h4', 'Tela do celular'));
+    m.append(h('div.sep'), h('h4', t('Tela do celular')));
     for (const [mode, label] of SCREENS) {
       m.append(opt(label, this.screenMode === mode, () => { this.screenMode = mode; this._orient(); this._renderMenu(); }));
     }
-    if (this.video.videoWidth) m.append(h('div.note', this._isTall() ? 'Este vídeo é vertical.' : 'Este vídeo é horizontal.'));
+    if (this.video.videoWidth) m.append(h('div.note', this._isTall() ? t('Este vídeo é vertical.') : t('Este vídeo é horizontal.')));
   }
 
   async togglePip() {
@@ -1177,7 +1178,7 @@ export class Player {
       if (document.pictureInPictureElement) await document.exitPictureInPicture();
       else await this.video.requestPictureInPicture();
     } catch {
-      toast('Picture-in-picture indisponível para este vídeo', 'error');
+      toast(t('Picture-in-picture indisponível para este vídeo'), 'error');
     }
   }
 
@@ -1367,11 +1368,11 @@ export class Player {
   // ---------- próximo episódio ----------
   _showNextCard(countdown) {
     this._removeNextCard();
-    const btn = h('button.btn.primary.small.ring', { onclick: () => this._goNext() }, ico('play'), 'Assistir agora');
+    const btn = h('button.btn.primary.small.ring', { onclick: () => this._goNext() }, ico('play'), t('Assistir agora'));
     const card = h('div.next-card',
-      h('div.lbl', 'Próximo episódio'),
+      h('div.lbl', t('Próximo episódio')),
       h('div.t', this.opts.next.title),
-      h('div.acts', btn, h('button.btn.ghost.small', { onclick: () => { this.nextDismissed = true; this._removeNextCard(); } }, 'Agora não')));
+      h('div.acts', btn, h('button.btn.ghost.small', { onclick: () => { this.nextDismissed = true; this._removeNextCard(); } }, t('Agora não'))));
     this.root.append(card);
     this.nextCard = card;
     // TV: o card já aparece com "Assistir agora" em foco (OK assiste, ← → troca, ↓ vai para os controles).
@@ -1379,11 +1380,11 @@ export class Player {
     if (TV.on && !this._ctrlFocused() && this.menu.classList.contains('hidden')) focusEl(btn);
     if (countdown) {
       let left = 8;
-      btn.lastChild.textContent = `Assistir em ${left}s`;
+      btn.lastChild.textContent = t('Assistir em {left}s', { left });
       this._nextT = setInterval(() => {
         left--;
         btn.style.setProperty('--p', ((8 - left) / 8) * 100 + '%');
-        btn.lastChild.textContent = `Assistir em ${left}s`;
+        btn.lastChild.textContent = t('Assistir em {left}s', { left });
         if (left <= 0) this._goNext();
       }, 1000);
     }
@@ -1532,9 +1533,9 @@ export class Player {
       try {
         const cues = await readSubFile(f);
         this.setSub({ type: 'ext', cues, name: f.name });
-        toast(`Legenda carregada: ${f.name}`, 'ok');
+        toast(t('Legenda carregada: {name}', { name: f.name }), 'ok');
       } catch (e) {
-        toast(e.message, 'error');
+        toast(tr(e.message), 'error');
       }
       this._renderMenu();
     };
@@ -1584,43 +1585,43 @@ export class Player {
     if (this.menuMode === 'rotate') return this._renderRotate(m, opt);
 
     // Botão de legenda: só a legenda
-    m.append(h('h4', 'Legenda'));
+    m.append(h('h4', t('Legenda')));
     const cur = this.subSource;
-    m.append(opt('Desligada', !cur, () => { this.setSub(null); this._renderMenu(); }));
+    m.append(opt(t('Desligada'), !cur, () => { this.setSub(null); this._renderMenu(); }));
     for (const s of this.subTracks()) {
       m.append(opt(s.label, cur && cur.type === 'hls' && cur.index === s.i, () => { this.setSub({ type: 'hls', index: s.i }); this._renderMenu(); }));
     }
     if (cur && cur.type === 'ext') m.append(opt(cur.name, true, () => {}));
-    m.append(h('button.opt', { onclick: () => this._pickSubFile() }, h('span.ck', ico('upload')), h('span', 'Carregar arquivo .srt / .vtt...')));
+    m.append(h('button.opt', { onclick: () => this._pickSubFile() }, h('span.ck', ico('upload')), h('span', t('Carregar arquivo .srt / .vtt...'))));
     if (!this.hls && !this.exo && this.engine !== 'mpegts') {
-      m.append(h('div.note', 'Legendas embutidas em MP4/MKV não aparecem aqui; use um arquivo .srt ou .vtt.'));
+      m.append(h('div.note', t('Legendas embutidas em MP4/MKV não aparecem aqui; use um arquivo .srt ou .vtt.')));
     }
 
     if (cur) {
-      m.append(h('h4', 'Atraso da legenda'));
+      m.append(h('h4', t('Atraso da legenda')));
       const val = h('span', `${this.subDelay > 0 ? '+' : ''}${this.subDelay.toFixed(1)}s`);
       const step = (d) => { this.subDelay = Math.round((this.subDelay + d) * 10) / 10; this.lastSubText = null; this._renderMenu(); };
-      m.append(h('div.delay', h('button', { onclick: () => step(-0.5), title: 'Legenda mais cedo' }, '−'), val, h('button', { onclick: () => step(0.5), title: 'Legenda mais tarde' }, '+')));
+      m.append(h('div.delay', h('button', { onclick: () => step(-0.5), title: t('Legenda mais cedo') }, '−'), val, h('button', { onclick: () => step(0.5), title: t('Legenda mais tarde') }, '+')));
     }
-    m.append(h('div.sep'), h('h4', 'Tamanho'));
+    m.append(h('div.sep'), h('h4', t('Tamanho')));
     m.append(seg([['P', 'P'], ['M', 'M'], ['G', 'G'], ['GG', 'GG']], S.settings.subSize, (v) => { setSetting('subSize', v); this._applySubStyle(); }));
-    m.append(h('h4', 'Fundo'));
-    m.append(seg([['none', 'Nenhum'], ['shadow', 'Sombra'], ['box', 'Caixa']], S.settings.subBg, (v) => { setSetting('subBg', v); this._applySubStyle(); }));
+    m.append(h('h4', t('Fundo')));
+    m.append(seg([['none', t('Nenhum')], ['shadow', t('Sombra')], ['box', t('Caixa')]], S.settings.subBg, (v) => { setSetting('subBg', v); this._applySubStyle(); }));
   }
 
   // ---------- Assistir na TV ----------
   async _renderCast(m, opt) {
-    m.append(h('h4', 'Assistir na TV'));
-    const box = h('div', h('div.note', 'Procurando TVs na rede...'));
+    m.append(h('h4', t('Assistir na TV')));
+    const box = h('div', h('div.note', t('Procurando TVs na rede...')));
     m.append(box);
     const fresh = this._castFresh;
     this._castFresh = false;
     let list = [];
     try { list = await api(`/api/cast/devices${fresh ? '?fresh=1' : ''}`); } catch {}
     if (this.menuMode !== 'cast' || !m.contains(box)) return;
-    const again = h('button.opt', { onclick: () => { this._castFresh = true; this._renderMenu(); } }, h('span.ck', ico('refresh')), h('span', 'Procurar de novo'));
+    const again = h('button.opt', { onclick: () => { this._castFresh = true; this._renderMenu(); } }, h('span.ck', ico('refresh')), h('span', t('Procurar de novo')));
     if (!list.length) {
-      box.replaceChildren(h('div.note', 'Nenhuma TV encontrada. Ela precisa estar ligada e no mesmo Wi-Fi. Funciona com Android TV, Google TV, Chromecast e TVs com DLNA (LG, Samsung e outras).'), again);
+      box.replaceChildren(h('div.note', t('Nenhuma TV encontrada. Ela precisa estar ligada e no mesmo Wi-Fi. Funciona com Android TV, Google TV, Chromecast e TVs com DLNA (LG, Samsung e outras).')), again);
       return;
     }
     box.replaceChildren(...list.map((d) => opt(d.name + (d.model && d.model !== d.name ? ` (${d.model})` : ''), false, () => this._castTo(d))), again);
@@ -1632,15 +1633,15 @@ export class Player {
     this.closeMenu();
     const v = this.video;
     const at = this.opts.live ? 0 : v.currentTime;
-    toast(`Abrindo na TV ${dev.name}...`, 'info', 2500);
+    toast(t('Abrindo na TV {name}...', { name: dev.name }), 'info', 2500);
     try {
       await api('/api/cast/play', { method: 'POST', body: JSON.stringify({ id: dev.id, url: this.currentUrl(), title: this.titleEl.textContent, live: !!this.opts.live, startAt: at }) });
     } catch (err) {
-      toast(`Não deu para tocar na TV: ${err.message}`, 'error');
+      toast(t('Não deu para tocar na TV: {message}', { message: tr(err.message) }), 'error');
       return;
     }
     v.pause();
-    toast(`Tocando na TV ${dev.name}. Pode fechar o app.`, 'ok', 5000);
+    toast(t('Tocando na TV {name}. Pode fechar o app.', { name: dev.name }), 'ok', 5000);
     if (!this.opts.live && this.opts.onBack) this.opts.onBack();
   }
 
@@ -1651,7 +1652,7 @@ export class Player {
     const vs = this.opts.versions;
     if (vs && vs.length > 1) {
       const names = versionNames(vs);
-      m.append(h('h4', 'Versão'));
+      m.append(h('h4', t('Versão')));
       for (const v of vs) {
         m.append(opt(names[v.label], v.label === this.opts.version, () => {
           if (v.label === this.opts.version) return;
@@ -1663,23 +1664,23 @@ export class Player {
     }
 
     // Áudio
-    m.append(h('h4', 'Áudio'));
+    m.append(h('h4', t('Áudio')));
     const audios = this.audioTracks();
     if (audios.length > 1) {
       for (const a of audios) m.append(opt(a.label, a.on, () => { this.setAudio(a.i); this._renderMenu(); }));
     } else if (this.engine === 'hls') {
-      m.append(h('div.note', 'Este stream tem uma faixa de áudio só.'));
+      m.append(h('div.note', t('Este stream tem uma faixa de áudio só.')));
     } else {
-      m.append(h('div.note', vs && vs.length > 1 ? 'Este vídeo tem um áudio só. Para outro idioma, troque a versão acima.' : 'Este vídeo tem um áudio só.'));
+      m.append(h('div.note', vs && vs.length > 1 ? t('Este vídeo tem um áudio só. Para outro idioma, troque a versão acima.') : t('Este vídeo tem um áudio só.')));
     }
 
 
 
     // Qualidade
     if (this.hls && this.hls.levels.length > 1) {
-      m.append(h('div.sep'), h('h4', 'Qualidade'));
+      m.append(h('div.sep'), h('h4', t('Qualidade')));
       const auto = this.hls.autoLevelEnabled;
-      m.append(opt('Automática', auto, () => { this.hls.currentLevel = -1; this._renderMenu(); }));
+      m.append(opt(t('Automática'), auto, () => { this.hls.currentLevel = -1; this._renderMenu(); }));
       const levels = this.hls.levels.map((l, i) => ({ i, l })).sort((a, b) => (b.l.height || 0) - (a.l.height || 0) || b.l.bitrate - a.l.bitrate);
       const heights = levels.map((x) => x.l.height);
       for (const { i, l } of levels) {
@@ -1690,7 +1691,7 @@ export class Player {
       }
     }
 
-    if (!ROTATE_ENABLED) this._renderFill(m, opt, 'Tamanho da imagem');
+    if (!ROTATE_ENABLED) this._renderFill(m, opt, t('Tamanho da imagem'));
   }
 
   // FPS real e quadros perdidos, medidos a cada segundo enquanto o vídeo anda. Funciona igual no navegador e no
@@ -1713,48 +1714,48 @@ export class Player {
   // Modo de depuração (Configurações, no Beta): o que importa do vídeo, com cor no que pode estar ruim.
   _debugRows() {
     const v = this.video;
-    const nf = (n, d = 0) => (Number.isFinite(n) ? n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
+    const nf = (n, d = 0) => (Number.isFinite(n) ? n.toLocaleString(locale(), { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
     let ahead = 0;
     try {
       const b = v.buffered;
       for (let k = 0; k < b.length; k++) if (b.start(k) <= v.currentTime + 0.5 && b.end(k) > v.currentTime) ahead = b.end(k) - v.currentTime;
     } catch {}
-    const state = this.castEl && !this.castEl.classList.contains('hidden') ? 'tocando na TV'
-      : !this.errorEl.classList.contains('hidden') ? 'erro na tela'
-        : v.paused ? 'pausado' : !this.center.classList.contains('hidden') ? 'carregando' : 'tocando';
+    const state = this.castEl && !this.castEl.classList.contains('hidden') ? t('tocando na TV')
+      : !this.errorEl.classList.contains('hidden') ? t('erro na tela')
+        : v.paused ? t('pausado') : !this.center.classList.contains('hidden') ? t('carregando') : t('tocando');
     const p = this.perf;
     const lost = p && p.total ? (p.dropped / p.total) * 100 : NaN;
     const rows = [
-      ['Reprodução', this._playingInfo()],
-      ['Vídeo', p && p.fps > 0.5 ? `${nf(p.fps, 1)} fps · ${nf(1000 / p.fps, 1)} ms/quadro` : 'FPS não informado', '',
-        p && p.total ? `${nf(p.dropped)} de ${nf(p.total)} perdidos (${nf(lost, 1)}%)` : '', tone(lost, 1, 5)],
-      ['Abriu em', this.openMs != null ? `${nf(this.openMs)} ms` : '—', tone(this.openMs, 1500, 4000), state, state === 'erro na tela' ? 'bad' : ''],
-      ['Tempo', `${fmtTime(v.currentTime || 0)}${Number.isFinite(v.duration) ? ' / ' + fmtTime(v.duration) : this.opts.live ? ' (ao vivo)' : ''}`, '',
+      [t('Reprodução'), this._playingInfo()],
+      [t('Vídeo'), p && p.fps > 0.5 ? `${nf(p.fps, 1)} fps · ${nf(1000 / p.fps, 1)} ms/quadro` : t('FPS não informado'), '',
+        p && p.total ? t('{0} de {1} perdidos ({2}%)', { 0: nf(p.dropped), 1: nf(p.total), 2: nf(lost, 1) }) : '', tone(lost, 1, 5)],
+      [t('Abriu em'), this.openMs != null ? `${nf(this.openMs)} ms` : '—', tone(this.openMs, 1500, 4000), state, state === 'erro na tela' ? 'bad' : ''],
+      [t('Tempo'), `${fmtTime(v.currentTime || 0)}${Number.isFinite(v.duration) ? ' / ' + fmtTime(v.duration) : this.opts.live ? t(' (ao vivo)') : ''}`, '',
         `reserva ${nf(ahead, 1)} s`, tone(ahead, 10, 3, true)],
     ];
     const lvl = this.hls && this.hls.levels && this.hls.levels[this.hls.currentLevel];
     const lvlTxt = lvl && (lvl.height || lvl.bitrate) ? `${lvl.height ? lvl.height + 'p ' : ''}${lvl.bitrate ? nf(lvl.bitrate / 1e6, 1) + ' Mbps' : ''}${this.hls.autoLevelEnabled ? ' auto' : ''} · ` : '';
-    rows.push(['Rede', this.hls ? `${lvlTxt}banda ${nf(this.hls.bandwidthEstimate / 1e6, 1)} Mbps` : `tentativas ${this.attempts || 0}${this.usingAlt ? ' · link alternativo' : ''}`, '',
+    rows.push([t('Rede'), this.hls ? `${lvlTxt}banda ${nf(this.hls.bandwidthEstimate / 1e6, 1)} Mbps` : `tentativas ${this.attempts || 0}${this.usingAlt ? t(' · link alternativo') : ''}`, '',
       `travadas ${this.stalls || 0}`, tone(this.stalls || 0, 0, 2)]);
     // só o servidor e o tipo do arquivo: o endereço das listas leva usuário e senha
     try {
       const u = new URL(this.currentUrl());
-      rows.push(['Fonte', `${u.hostname} · ${(u.pathname.match(/[.]([a-z0-9]{2,5})$/i) || [])[1] || 'sem extensão'} · ${this.engine || '—'}`]);
+      rows.push([t('Fonte'), `${u.hostname} · ${(u.pathname.match(/[.]([a-z0-9]{2,5})$/i) || [])[1] || t('sem extensão')} · ${this.engine || '—'}`]);
     } catch {}
     return rows;
   }
 
   _perfInfo() {
-    const nf = (n, d = 0) => n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const nf = (n, d = 0) => n.toLocaleString(locale(), { minimumFractionDigits: d, maximumFractionDigits: d });
     const parts = [];
     const p = this.perf;
     if (p && p.fps > 0.5) {
-      parts.push(`${nf(p.fps, 1)} fps`, `${nf(1000 / p.fps, 1)} ms por quadro`);
+      parts.push(`${nf(p.fps, 1)} fps`, t('{0} ms por quadro', { 0: nf(1000 / p.fps, 1) }));
       const pct = p.total ? (p.dropped / p.total) * 100 : 0;
-      parts.push(`${nf(p.dropped)} de ${nf(p.total)} quadros perdidos${p.dropped ? ` (${nf(pct, 1)}%)` : ''}`);
-    } else parts.push('FPS não informado por este player');
-    if (this.openMs != null) parts.push(`abriu em ${nf(this.openMs)} ms`);
-    return `Desempenho: ${parts.join(' · ')}`;
+      parts.push(t('{0} de {1} quadros perdidos{2}', { 0: nf(p.dropped), 1: nf(p.total), 2: p.dropped ? ` (${nf(pct, 1)}%)` : '' }));
+    } else parts.push(t('FPS não informado por este player'));
+    if (this.openMs != null) parts.push(t('abriu em {0} ms', { 0: nf(this.openMs) }));
+    return t('Desempenho: {0}', { 0: parts.join(' · ') });
   }
 
   // Quem está tocando (navegador ou player do Android) e, quando se sabe, os formatos de vídeo e áudio.
@@ -1764,10 +1765,10 @@ export class Player {
       const p = this.exo.playing || {};
       const name = (mime) => CODECS[mime] || (mime && mime !== 'null' ? mime.split('/').pop().toUpperCase() : '');
       const audio = [name(p.audio), channels(p.ch)].filter(Boolean).join(' ');
-      return ['player do Android', name(p.video), p.height > 0 ? `${p.height}p` : '', audio].filter(Boolean).join(' · ');
+      return [t('player do Android'), name(p.video), p.height > 0 ? `${p.height}p` : '', audio].filter(Boolean).join(' · ');
     }
     if (this.remux) return [this.remux.describe(), v.videoHeight > 0 ? `${v.videoHeight}p` : ''].filter(Boolean).join(' · ');
-    const how = { hls: 'navegador (HLS)', mpegts: 'navegador (MPEG-TS)', native: TV.on ? 'player da TV' : 'navegador' }[this.engine] || 'navegador';
+    const how = { hls: 'navegador (HLS)', mpegts: 'navegador (MPEG-TS)', native: TV.on ? t('player da TV') : 'navegador' }[this.engine] || 'navegador';
     return [how, v.videoHeight > 0 ? `${v.videoHeight}p` : ''].filter(Boolean).join(' · ');
   }
 

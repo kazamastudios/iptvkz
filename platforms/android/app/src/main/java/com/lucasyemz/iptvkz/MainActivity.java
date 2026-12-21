@@ -217,7 +217,7 @@ public class MainActivity extends Activity {
         message.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, width * 0.01458f);
         message.setPadding(0, Math.round(width * 0.01146f), 0, 0);
         message.setGravity(Gravity.CENTER);
-        message.setText(Updater.ENABLED ? "Verificando se há atualizações" : "Abrindo");
+        message.setText(Updater.ENABLED ? R.string.splash_checking : R.string.splash_opening);
         box.addView(message, new LinearLayout.LayoutParams(-1, textHeight));
         splash = box;
         root.addView(splash, new ViewGroup.LayoutParams(-1, -1));
@@ -247,13 +247,13 @@ public class MainActivity extends Activity {
                     @Override
                     public void download(int percent) {
                         limit.set(System.currentTimeMillis() + STALL_LIMIT_MS);
-                        showStep("Baixando atualização " + percent + "%", percent);
+                        showStep(getString(R.string.splash_downloading, percent), percent);
                     }
 
                     @Override
                     public void installing() {
                         limit.set(System.currentTimeMillis() + STALL_LIMIT_MS);
-                        showStep("Instalando atualização", 100);
+                        showStep(getString(R.string.splash_installing), 100);
                     }
                 });
             } catch (Exception e) {
@@ -587,7 +587,7 @@ public class MainActivity extends Activity {
             while (!port.exists() && System.currentTimeMillis() < limit) Thread.sleep(100);
             if (!port.exists()) throw new IllegalStateException("O servidor não iniciou");
             int p = Bundles.readInt(port);
-            showStep("Abrindo", 100);
+            showStep(getString(R.string.splash_opening), 100);
             main.post(() -> {
                 ready = true;
                 web.loadUrl("http://127.0.0.1:" + p + "/");
@@ -609,7 +609,7 @@ public class MainActivity extends Activity {
         t.setTextColor(Color.WHITE);
         t.setTextSize(22);
         t.setPadding(80, 80, 80, 80);
-        t.setText("Não foi possível iniciar o IPTVKZ. Feche e abra o aplicativo de novo.");
+        t.setText(R.string.start_failed);
         root.addView(t);
     }
 

@@ -1,4 +1,5 @@
 // IPTVKZ — casca do app: barra lateral, rotas, carregamento da lista ativa e teclado.
+import { t, locale, tr } from './core/i18n.js';
 import { $, h, ico, debounce, toast, fmtAgo, isBack, closeTopModal, confirmDialog, skPosters, skChannels, settleImages } from './core/util.js';
 import { applyDebug, debugSection, tone } from './core/debug.js';
 import { TV, KB, setKbNav, detectTv, applyTv, move, DIRS, focusFirst, focusEl, isNative, normKey, syncFocus, initKeyDebug, exitApp } from './tv/tv.js';
@@ -49,7 +50,7 @@ const NEEDS = {
   // o Histórico só mostra filmes e séries: não espera os canais (na LG, abrir no Histórico levava ~1 s a mais)
   history: ['movies', 'series'], mylist: ALL_SECTIONS, favorites: ALL_SECTIONS, search: ALL_SECTIONS,
 };
-const SECTION_NAME = { live: 'canais', movies: 'filmes', series: 'séries' };
+const SECTION_NAME = { live: t('canais'), movies: t('filmes'), series: t('séries') };
 // a seção que a tela atual mostra primeiro (as telas que misturam tudo começam pelos canais)
 const firstSection = () => (NEEDS[parseHash().name] || ['live'])[0];
 
@@ -115,30 +116,30 @@ function renderNav() {
   // short: nome curto da barra de baixo do celular (data-short, mostrado pelo CSS)
   const link = (id, label, ic, n, short) =>
     h('a' + (active === id ? '.active' : ''), { href: `#/${id}`, 'data-short': short || label }, ico(ic), h('span', label),
-      n ? h('span.count', n.toLocaleString('pt-BR')) : null);
+      n ? h('span.count', n.toLocaleString(locale())) : null);
   // Salvos: Minha lista e Favoritos num item só, em todo aparelho (as duas telas têm abas para trocar entre elas)
   const savedN = lists(laterItems, ['movies', 'series']) + lists(favItems, ['live', 'movies', 'series']);
-  const saved = h('a' + (active === 'mylist' || active === 'favorites' ? '.active' : ''), { href: '#/mylist', 'data-short': 'Salvos' },
-    ico('heart'), h('span', 'Salvos'), savedN ? h('span.count', savedN.toLocaleString('pt-BR')) : null);
+  const saved = h('a' + (active === 'mylist' || active === 'favorites' ? '.active' : ''), { href: '#/mylist', 'data-short': t('Salvos') },
+    ico('heart'), h('span', t('Salvos')), savedN ? h('span.count', savedN.toLocaleString(locale())) : null);
   $('#nav').replaceChildren(
-    link('history', 'Histórico', 'history', history.inProgress.length + history.done.length),
-    link('live', 'TV ao Vivo', 'tv', count('live'), 'Ao vivo'),
-    link('movies', 'Filmes', 'film', count('movies')),
-    link('series', 'Séries', 'series', count('series')),
-    link('guide', 'Guia', 'guide'),
+    link('history', t('Histórico'), 'history', history.inProgress.length + history.done.length),
+    link('live', t('TV ao Vivo'), 'tv', count('live'), t('Ao vivo')),
+    link('movies', t('Filmes'), 'film', count('movies')),
+    link('series', t('Séries'), 'series', count('series')),
+    link('guide', t('Guia'), 'guide'),
     saved,
   );
   const gear = $('#topSettings');
   if (gear) gear.classList.toggle('active', active === 'settings');
   const status = h('div.status');
-  if (appState === 'loading') status.append(h('div.spinner.small'), h('span', 'Carregando lista...'));
-  else if (pollTimer) status.append(h('div.spinner.small'), h('span', 'Atualizando lista...'));
-  else if (c) status.append(h('span', `Lista atualizada ${fmtAgo(c.updatedAt)}`));
+  if (appState === 'loading') status.append(h('div.spinner.small'), h('span', t('Carregando lista...')));
+  else if (pollTimer) status.append(h('div.spinner.small'), h('span', t('Atualizando lista...')));
+  else if (c) status.append(h('span', t('Lista atualizada {0}', { 0: fmtAgo(c.updatedAt) })));
   // versão, build e modo no rodapé (o completo, com commit e data, fica em Configurações → Sobre)
   const b = buildLabel();
   const ver = h('div.build-tag', { title: `${b.mode}${b.detail ? ' · ' + b.detail : ''}` },
-    h('span', b.short), h('span.build-mode' + (b.dev ? '.dev' : ''), b.dev ? 'Beta' : 'Prod'));
-  $('#sideFoot').replaceChildren(link('settings', 'Configurações', 'settings'), status, ver);
+    h('span', b.short), h('span.build-mode' + (b.dev ? '.dev' : ''), b.dev ? t('Beta') : t('Prod')));
+  $('#sideFoot').replaceChildren(link('settings', t('Configurações'), 'settings'), status, ver);
   if (refocus) {
     const again = document.querySelector(`#nav a[href="${refocus}"], #sideFoot a[href="${refocus}"]`);
     if (again) again.focus({ preventScroll: true });
@@ -151,9 +152,9 @@ function renderListSwitch() {
   // Sem lista: no lugar do botão da lista, um atalho para adicionar (mesmo papel do botão da tela de boas-vindas).
   // No celular ele ocupa o 6º lugar da barra de baixo, que ficava vazio.
   if (!S.lists.length) {
-    box.append(h('button.list-btn.list-add', { title: 'Adicionar lista', onclick: () => ctx.addList() },
+    box.append(h('button.list-btn.list-add', { title: t('Adicionar lista'), onclick: () => ctx.addList() },
       ico('plus'),
-      h('div.meta', h('div.name', h('span.full', 'Adicionar lista'), h('span.short', 'Adicionar')), h('div.sub', 'M3U ou Xtream Codes'))));
+      h('div.meta', h('div.name', h('span.full', t('Adicionar lista')), h('span.short', t('Adicionar'))), h('div.sub', t('M3U ou Xtream Codes')))));
     return;
   }
   const cur = activeList();
@@ -166,7 +167,7 @@ function renderListSwitch() {
     },
   },
     ico(cur.type === 'xtream' ? 'server' : 'link'),
-    h('div.meta', h('div.name', cur.name), h('div.sub', cur.type === 'xtream' ? 'Xtream Codes' : 'Lista M3U')),
+    h('div.meta', h('div.name', cur.name), h('div.sub', cur.type === 'xtream' ? t('Xtream Codes') : t('Lista M3U'))),
     ico('chevronDown'));
   for (const l of S.lists) {
     // status de cada lista (a da tela e as outras, verificadas por trás): só indica, não impede a troca
@@ -176,8 +177,8 @@ function renderListSwitch() {
       h('span.lm-name', h('span.lm-row', h('span.lm-label', l.name), h('span.ldot', { 'data-ldot': l.id })), h('span.lm-st', { 'data-lstat': l.id }))));
   }
   menu.append(h('div.sep'),
-    h('button', { onclick: () => { menu.classList.add('hidden'); ctx.addList(); } }, ico('plus'), 'Adicionar lista'),
-    h('button', { onclick: () => { menu.classList.add('hidden'); ctx.navigate('#/settings'); } }, ico('settings'), 'Gerenciar listas'));
+    h('button', { onclick: () => { menu.classList.add('hidden'); ctx.addList(); } }, ico('plus'), t('Adicionar lista')),
+    h('button', { onclick: () => { menu.classList.add('hidden'); ctx.navigate('#/settings'); } }, ico('settings'), t('Gerenciar listas')));
   box.append(btn, menu);
   paintListStatus();
 }
@@ -193,38 +194,38 @@ document.addEventListener('mousedown', (e) => {
 const STATUS_EVERY = 2 * 60 * 1000; // lista
 const NET_EVERY = 15 * 1000; // internet
 const STATUS_INFO = {
-  active: ['ok', 'Ativa'],
-  expiring: ['warn', 'Vence em breve'],
-  expired: ['bad', 'Lista expirada'],
-  banned: ['bad', 'Conta bloqueada'],
-  disabled: ['bad', 'Conta desativada'],
-  refused: ['bad', 'Acesso recusado'],
-  offline: ['warn', 'Lista fora do ar'],
-  blocked: ['bad', 'Bloqueada pela rede'],
+  active: ['ok', t('Ativa')],
+  expiring: ['warn', t('Vence em breve')],
+  expired: ['bad', t('Lista expirada')],
+  banned: ['bad', t('Conta bloqueada')],
+  disabled: ['bad', t('Conta desativada')],
+  refused: ['bad', t('Acesso recusado')],
+  offline: ['warn', t('Lista fora do ar')],
+  blocked: ['bad', t('Bloqueada pela rede')],
   // endereço da lista: não existe mais na internet (domínio expirado) / esta rede não o acha (sem saber por quê)
-  gone: ['bad', 'Endereço não existe'],
-  notfound: ['warn', 'Endereço não encontrado'],
-  local: ['idle', 'Arquivo local'],
-  unknown: ['idle', 'Lista não verificada'],
+  gone: ['bad', t('Endereço não existe')],
+  notfound: ['warn', t('Endereço não encontrado')],
+  local: ['idle', t('Arquivo local')],
+  unknown: ['idle', t('Lista não verificada')],
 };
 const STATUS_DETAIL = {
-  expired: 'A assinatura desta lista venceu. Renove com o seu provedor.',
-  banned: 'O provedor bloqueou esta conta.',
-  disabled: 'O provedor desativou esta conta.',
-  refused: 'O servidor recusou o acesso: a lista pode ter expirado ou o usuário e a senha mudaram.',
-  refusedM3u: 'O provedor não entregou a lista: o link pode ter expirado ou mudado.',
-  offline: 'O servidor da lista não respondeu. Pode ser temporário.',
-  blocked: 'A rede que você está usando não deixa este aparelho chegar ao endereço desta lista (bloqueio da rede ou da operadora, ou problema no roteador). Não é um problema do IPTVKZ. Em outra rede o resultado pode ser outro; consulte o provedor da lista para mais informações.',
-  gone: 'O endereço desta lista não existe mais na internet: o domínio pode ter expirado ou mudado. Peça o link atualizado ao seu provedor.',
-  notfound: 'Esta rede não encontrou o endereço desta lista. Confira o link; se ele funciona em outro aparelho, teste este em outra rede.',
-  unknown: 'Sem conexão no momento: a lista será verificada quando a conexão voltar.',
-  local: 'Lista de arquivo: não dá para saber se os links ainda funcionam.',
+  expired: t('A assinatura desta lista venceu. Renove com o seu provedor.'),
+  banned: t('O provedor bloqueou esta conta.'),
+  disabled: t('O provedor desativou esta conta.'),
+  refused: t('O servidor recusou o acesso: a lista pode ter expirado ou o usuário e a senha mudaram.'),
+  refusedM3u: t('O provedor não entregou a lista: o link pode ter expirado ou mudado.'),
+  offline: t('O servidor da lista não respondeu. Pode ser temporário.'),
+  blocked: t('A rede que você está usando não deixa este aparelho chegar ao endereço desta lista (bloqueio da rede ou da operadora, ou problema no roteador). Não é um problema do IPTVKZ. Em outra rede o resultado pode ser outro; consulte o provedor da lista para mais informações.'),
+  gone: t('O endereço desta lista não existe mais na internet: o domínio pode ter expirado ou mudado. Peça o link atualizado ao seu provedor.'),
+  notfound: t('Esta rede não encontrou o endereço desta lista. Confira o link; se ele funciona em outro aparelho, teste este em outra rede.'),
+  unknown: t('Sem conexão no momento: a lista será verificada quando a conexão voltar.'),
+  local: t('Lista de arquivo: não dá para saber se os links ainda funcionam.'),
 };
 
 let status = { listId: null, data: null, checking: false, at: 0 };
 let net = { state: 'checking', ms: null, at: 0 };
 let netPromise = null;
-const fmtDate = (ms) => new Date(ms).toLocaleDateString('pt-BR');
+const fmtDate = (ms) => new Date(ms).toLocaleDateString(locale());
 
 // Tudo certo = só um ponto discreto no topo. Problema = o ponto ganha texto e aparece um
 // aviso fixo, que fica enquanto o problema existir. Os detalhes ficam no painel do ponto.
@@ -242,31 +243,31 @@ const SLOW_NET_MS = 1500; // a TV mede mais devagar que o PC; abaixo disso os v�
 function statusModel() {
   const n = {
     checking: { tone: 'idle', label: 'Verificando...', detail: '' },
-    online: { tone: 'ok', label: 'Conectada', detail: net.ms != null ? `${net.ms} ms` : '' },
-    offline: { tone: 'bad', label: 'Sem internet', detail: 'Confira o Wi-Fi ou o cabo do computador.' },
-    noserver: { tone: 'bad', label: 'Sem conexão', detail: 'Este aparelho não está falando com o computador do IPTVKZ.' },
+    online: { tone: 'ok', label: t('Conectada'), detail: net.ms != null ? `${net.ms} ms` : '' },
+    offline: { tone: 'bad', label: t('Sem internet'), detail: t('Confira o Wi-Fi ou o cabo do computador.') },
+    noserver: { tone: 'bad', label: t('Sem conexão'), detail: t('Este aparelho não está falando com o computador do IPTVKZ.') },
   }[net.state];
   // Conectado, mas demorando a responder (o teste é um pedido pequeno: normal fica bem abaixo de 300 ms).
   // Aí os vídeos demoram e travam por causa da internet, não do app: a bolinha avisa em amarelo.
   // lenta de verdade: duas medições seguidas acima do limite, nenhuma com o servidor ocupado (montando uma lista, a
   // resposta demora por causa dele, não da internet) e sem lista carregando nesta tela
   if (net.state === 'online' && net.slowRuns >= 2 && appState !== 'loading') {
-    Object.assign(n, { tone: 'warn', label: 'Internet instável', detail: `${net.ms} ms para responder. Vídeos podem demorar a abrir ou travar.` });
+    Object.assign(n, { tone: 'warn', label: t('Internet instável'), detail: t('{ms} ms para responder. Vídeos podem demorar a abrir ou travar.', { ms: net.ms }) });
   }
   let list = null;
   const al = activeList();
   if (al) {
     const d = status.data;
-    const [tone, label] = !d ? ['idle', 'Verificando...'] : STATUS_INFO[d.state] || ['idle', 'Desconhecido'];
+    const [tone, label] = !d ? ['idle', 'Verificando...'] : STATUS_INFO[d.state] || ['idle', t('Desconhecido')];
     let sub = '';
     if (d && d.expires) {
       const days = Math.ceil((d.expires - Date.now()) / 86400000);
-      sub = d.state === 'expiring' ? (days <= 1 ? 'vence hoje' : `em ${days} dias`) : d.state === 'expired' ? `em ${fmtDate(d.expires)}` : `até ${fmtDate(d.expires)}`;
+      sub = d.state === 'expiring' ? (days <= 1 ? t('vence hoje') : t('em {days} dias', { days })) : d.state === 'expired' ? t('em {0}', { 0: fmtDate(d.expires) }) : t('até {0}', { 0: fmtDate(d.expires) });
     }
     list = {
       tone, label, sub, name: al.name, state: d ? d.state : null,
       detail: (d && STATUS_DETAIL[refusedKey(al, d.state)]) || '',
-      cons: d && d.maxCons ? `${d.activeCons || 0} de ${d.maxCons} conexões em uso` : '',
+      cons: d && d.maxCons ? t('{0} de {maxCons} conexões em uso', { 0: d.activeCons || 0, maxCons: d.maxCons }) : '',
     };
   }
   const netBad = n.tone === 'bad' || n.tone === 'warn';
@@ -274,7 +275,7 @@ function statusModel() {
   const pill = netBad ? n : listLoud ? list : null;
   const allGood = n.tone === 'ok' && (!list || list.tone === 'ok' || list.state === 'local');
   const tone = pill ? pill.tone : allGood ? 'ok' : 'idle';
-  return { net: n, list, tone, loud: !!pill, text: pill ? pill.label : allGood ? 'Conectado' : 'Verificando...' };
+  return { net: n, list, tone, loud: !!pill, text: pill ? pill.label : allGood ? t('Conectado') : 'Verificando...' };
 }
 
 function verifyNow() {
@@ -307,23 +308,23 @@ function renderListStatus() {
     const a = document.activeElement;
     const focus = box.contains(a) ? a.dataset.sf : null;
     const pill = h('button.status-pill.' + m.tone + (m.loud ? '.loud' : ''), {
-      'data-sf': 'pill', title: 'Status da internet e da lista', 'aria-label': `Status: ${m.text}`, 'aria-expanded': String(popOpen),
+      'data-sf': 'pill', title: t('Status da internet e da lista'), 'aria-label': t('Status: {text}', { text: m.text }), 'aria-expanded': String(popOpen),
       onclick: () => setPop(!popOpen),
     }, h('span.status-dot.' + m.tone), h('span', m.text));
     const pop = popOpen ? h('div.status-pop',
-      statusLine(m.net.tone, 'Internet', m.net.label, '', [m.net.detail]),
+      statusLine(m.net.tone, t('Internet'), m.net.label, '', [m.net.detail]),
       m.list ? statusLine(m.list.tone, m.list.name, m.list.label, m.list.sub, [m.list.detail, m.list.cons]) : null,
       h('div.status-foot', h('span.status-when'),
-        h('button.btn.small.status-refresh', { 'data-sf': 'refresh', onclick: verifyNow }, ico('refresh'), h('span.status-refresh-label', 'Verificar agora')))) : null;
+        h('button.btn.small.status-refresh', { 'data-sf': 'refresh', onclick: verifyNow }, ico('refresh'), h('span.status-refresh-label', t('Verificar agora'))))) : null;
     box.replaceChildren(pill, pop);
     if (focus) { const el = box.querySelector(`[data-sf="${focus}"]`); if (el) el.focus({ preventScroll: true }); }
   }
   const refresh = box.querySelector('.status-refresh');
   if (refresh) {
     refresh.classList.toggle('spin', status.checking);
-    refresh.querySelector('.status-refresh-label').textContent = status.checking ? 'Verificando...' : 'Verificar agora';
+    refresh.querySelector('.status-refresh-label').textContent = status.checking ? 'Verificando...' : t('Verificar agora');
     box.querySelector('.status-when').textContent = status.at
-      ? `Verificado às ${new Date(status.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : '';
+      ? t('Verificado às {0}', { 0: new Date(status.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) }) : '';
   }
   renderBanner(m);
 }
@@ -332,11 +333,11 @@ function bannerModel(m) {
   if (net.state === 'noserver' || net.state === 'offline') {
     return {
       key: 'net:' + net.state, tone: 'bad',
-      text: net.state === 'offline' ? 'Sem conexão com a internet. Os canais voltam quando a conexão retornar.' : 'Sem conexão com o computador do IPTVKZ. Confira se ele está ligado e na mesma rede.',
+      text: net.state === 'offline' ? t('Sem conexão com a internet. Os canais voltam quando a conexão retornar.') : t('Sem conexão com o computador do IPTVKZ. Confira se ele está ligado e na mesma rede.'),
     };
   }
   if (!m.list || !m.list.state || !(m.list.tone === 'bad' || m.list.tone === 'warn')) return null;
-  const text = m.list.state === 'expiring' ? `“${m.list.name}” vence ${/^em /.test(m.list.sub) ? m.list.sub : 'hoje'}. Renove com o seu provedor para não ficar sem canais.` : `“${m.list.name}”: ${m.list.detail}`;
+  const text = m.list.state === 'expiring' ? t('“{name}” vence {1}. Renove com o seu provedor para não ficar sem canais.', { name: m.list.name, 1: /^em /.test(m.list.sub) ? m.list.sub : 'hoje' }) : `“${m.list.name}”: ${m.list.detail}`;
   return { key: `${status.listId}:${m.list.state}`, tone: m.list.tone, text, list: true, state: m.list.state };
 }
 
@@ -352,9 +353,9 @@ function renderBanner(m) {
     h('span.status-banner-text', b.text),
     // bloqueada pela rede, endereço não encontrado ou fora do ar: o atalho para outro servidor (ou outro link)
     b.list && ['blocked', 'notfound', 'gone', 'offline'].includes(b.state) ? otherAddressButton(activeList(), '.small')
-      : b.list ? h('button.btn.small', { onclick: () => ctx.editList(activeList()) }, 'Editar lista') : null,
-    h('button.btn.small.ghost', { onclick: verifyNow }, 'Verificar de novo'),
-    h('button.icon-btn', { title: 'Dispensar', 'aria-label': 'Dispensar aviso', onclick: () => { dismissedBanner = b.key; renderBanner(statusModel()); } }, ico('close'))));
+      : b.list ? h('button.btn.small', { onclick: () => ctx.editList(activeList()) }, t('Editar lista')) : null,
+    h('button.btn.small.ghost', { onclick: verifyNow }, t('Verificar de novo')),
+    h('button.icon-btn', { title: t('Dispensar'), 'aria-label': t('Dispensar aviso'), onclick: () => { dismissedBanner = b.key; renderBanner(statusModel()); } }, ico('close'))));
 }
 
 function checkNet() {
@@ -379,10 +380,10 @@ function checkNet() {
     renderListStatus();
     if (prev !== state && prev !== 'checking') {
       if (state === 'online') {
-        toast('Conexão restabelecida', 'ok');
+        toast(t('Conexão restabelecida'), 'ok');
         checkListStatus();
       } else if (isPlaying()) {
-        toast(state === 'offline' ? 'Sem conexão com a internet' : 'Perdeu a conexão com o computador do IPTVKZ', 'error', 6000);
+        toast(state === 'offline' ? t('Sem conexão com a internet') : t('Perdeu a conexão com o computador do IPTVKZ'), 'error', 6000);
       }
     }
   })().finally(() => { netPromise = null; });
@@ -431,7 +432,7 @@ async function checkListStatus() {
   else if (['active', 'expiring'].includes(data.state)) workingServers.delete(list.id);
   if (data.via && !viaShown.has(`${list.id}|${data.via}`)) {
     viaShown.add(`${list.id}|${data.via}`);
-    toast(`O servidor principal de “${list.name}” não respondeu. Usando ${String(data.via).replace(/^https?:\/\//, '')}.`, 'info', 9000);
+    toast(t('O servidor principal de “{name}” não respondeu. Usando {1}.', { name: list.name, 1: String(data.via).replace(/^https?:\/\//, '') }), 'info', 9000);
   }
 }
 const viaShown = new Set();
@@ -507,15 +508,15 @@ async function suggestServer(list) {
   const ok = r.results.filter((x, i) => i > 0 && x.ms != null).sort((a, b) => a.ms - b.ms)[0];
   if (!ok || r.results[0].ms != null) return; // nenhum outro responde, ou o em uso voltou
   const short = (s) => String(s).replace(/^https?:\/\//, '');
-  toast(`O servidor ${short(list.server)} não está respondendo. ${short(ok.server)} está funcionando.`, 'error', 15000, {
-    label: 'Usar este',
+  toast(t('O servidor {0} não está respondendo. {1} está funcionando.', { 0: short(list.server), 1: short(ok.server) }), 'error', 15000, {
+    label: t('Usar este'),
     fn: async () => {
       const i = S.lists.findIndex((l) => l.id === list.id);
       if (i < 0) return;
       const old = S.lists[i];
       S.lists[i] = { ...old, server: ok.server, servers: [old.server, ...(old.servers || []).filter((s) => s !== ok.server)] };
       await saveNow('lists');
-      toast(`Usando ${short(ok.server)}`, 'ok');
+      toast(t('Usando {0}', { 0: short(ok.server) }), 'ok');
       refreshList(list.id);
     },
   });
@@ -636,7 +637,7 @@ function route() {
     const what = missing.length > 1 ? `${missing.slice(0, -1).join(', ')} e ${missing[missing.length - 1]}` : missing[0];
     const posters = !need.includes('live') || need.length > 1;
     showState(h('div.page.sk-page',
-      h('div.sk-status', h('div.spinner.small'), h('span', `Carregando ${what}...`)),
+      h('div.sk-status', h('div.spinner.small'), h('span', t('Carregando {what}...', { what }))),
       posters ? h('div.poster-grid', skPosters(18)) : h('div.ch-grid', skChannels(24))), 'IPTVKZ');
     sectionsReady(need).then((ok) => { if (ok && location.hash === hash) route(); });
     return;
@@ -650,7 +651,7 @@ function route() {
     res = make(params, ctx);
   } catch (e) {
     console.error(e);
-    res = { el: h('div.center-state', h('h2', 'Algo deu errado'), h('p', e.message)) };
+    res = { el: h('div.center-state', h('h2', t('Algo deu errado')), h('p', tr(e.message))) };
   }
   current = { name, ...res };
   view.classList.toggle('no-scroll', !!res.noScroll);
@@ -680,12 +681,12 @@ function route() {
 // porque nenhum canal ou vídeo vai tocar. A tela explica e oferece o que dá para fazer. "Fora do ar" não bloqueia
 // (costuma ser passageiro) e Configurações continua aberta. Vale em PC, TV (foco no primeiro botão) e celular.
 const BLOCK_INFO = {
-  expired: ['Esta lista expirou', 'A assinatura venceu. Fale com o seu provedor para renovar; depois toque em “Verificar de novo”.'],
-  banned: ['O provedor bloqueou esta conta', 'Fale com o seu provedor para entender o motivo e liberar a conta.'],
-  disabled: ['O provedor desativou esta conta', 'Fale com o seu provedor para reativar a conta.'],
-  refused: ['O provedor recusou o acesso', 'A lista pode ter expirado, ou o usuário e a senha mudaram. Confira com o seu provedor e, se mudou algo, edite a lista.'],
+  expired: [t('Esta lista expirou'), t('A assinatura venceu. Fale com o seu provedor para renovar; depois toque em “Verificar de novo”.')],
+  banned: [t('O provedor bloqueou esta conta'), t('Fale com o seu provedor para entender o motivo e liberar a conta.')],
+  disabled: [t('O provedor desativou esta conta'), t('Fale com o seu provedor para reativar a conta.')],
+  refused: [t('O provedor recusou o acesso'), t('A lista pode ter expirado, ou o usuário e a senha mudaram. Confira com o seu provedor e, se mudou algo, edite a lista.')],
   // lista M3U por link: não há usuário e senha para conferir, e sim o link
-  refusedM3u: ['O provedor não entregou a lista', 'O link pode ter expirado ou mudado. Confira com o seu provedor e, se ele mandou um link novo, edite a lista.'],
+  refusedM3u: [t('O provedor não entregou a lista'), t('O link pode ter expirado ou mudado. Confira com o seu provedor e, se ele mandou um link novo, edite a lista.')],
 };
 // "recusado" de uma lista M3U por link tem texto próprio (fala do link, não de usuário e senha)
 function refusedKey(list, state) {
@@ -727,8 +728,8 @@ function addServer(list) {
 // ficam em duas colunas, e "Adicionar outro servidor" não cabia.
 function otherAddressButton(list, cls = '') {
   if (!list) return null;
-  if (list.type === 'xtream') return h('button.btn' + cls, { onclick: () => addServer(list) }, ico('plus'), 'Outro servidor');
-  if (list.source !== 'file') return h('button.btn' + cls, { onclick: () => ctx.editList(list) }, ico('link'), 'Outro link');
+  if (list.type === 'xtream') return h('button.btn' + cls, { onclick: () => addServer(list) }, ico('plus'), t('Outro servidor'));
+  if (list.source !== 'file') return h('button.btn' + cls, { onclick: () => ctx.editList(list) }, ico('link'), t('Outro link'));
   return null;
 }
 
@@ -743,24 +744,24 @@ function serverPicker(list) {
     if (i < 0) return;
     S.lists[i] = { ...S.lists[i], server, servers: [main, ...others.filter((x) => x !== server)] };
     await saveNow('lists').catch(() => {});
-    toast(`Tentando com ${short(server)}`, 'info');
+    toast(t('Tentando com {0}', { 0: short(server) }), 'info');
     status.at = 0;
     checkListStatus();
     loadActive(true);
   };
   const testAll = h('button.btn.ghost.small', {
     onclick: () => openServers(S.lists.find((l) => l.id === list.id) || list, () => { status.at = 0; checkListStatus(); loadActive(true); }),
-  }, ico('server'), 'Testar servidores');
+  }, ico('server'), t('Testar servidores'));
   let choose;
   if (TV.on) {
     choose = h('div.server-try-row', ...others.slice(0, 3).map((s) => h('button.btn', { onclick: () => use(s) }, ico('refresh'), short(s))));
   } else {
-    const sel = h('select.input', { 'aria-label': 'Outro servidor' }, ...others.map((s) => h('option', { value: s }, short(s))));
-    choose = h('div.server-try-row', sel, h('button.btn', { onclick: () => use(sel.value) }, ico('refresh'), 'Tentar com este'));
+    const sel = h('select.input', { 'aria-label': t('Outro servidor') }, ...others.map((s) => h('option', { value: s }, short(s))));
+    choose = h('div.server-try-row', sel, h('button.btn', { onclick: () => use(sel.value) }, ico('refresh'), t('Tentar com este')));
   }
   return h('div.server-try',
-    h('div.server-try-title', ico('server'), h('span', 'Tentar outro servidor')),
-    h('p.muted', `Em uso: ${short(main)}`),
+    h('div.server-try-title', ico('server'), h('span', t('Tentar outro servidor'))),
+    h('p.muted', t('Em uso: {0}', { 0: short(main) })),
     choose,
     testAll);
 }
@@ -777,24 +778,24 @@ function showBlocked(state) {
       current = null;
       route();
     },
-  }, ico('refresh'), 'Verificar de novo');
+  }, ico('refresh'), t('Verificar de novo'));
   const remove = async () => {
-    if (!await confirmDialog('Excluir lista?', `“${list.name}” sai deste aparelho, com os favoritos e o histórico dela.`, 'Excluir')) return;
+    if (!await confirmDialog(t('Excluir lista?'), t('“{name}” sai deste aparelho, com os favoritos e o histórico dela.', { name: list.name }), t('Excluir'))) return;
     await deleteList(list.id);
   };
   showState(h('div.center-state.blocked-list',
     ico('alert'),
     h('h2', title),
     h('p', h('b', list.name), ` · ${text}`),
-    h('p.muted', 'Enquanto isso, os canais, filmes e séries desta lista ficam indisponíveis.'),
+    h('p.muted', t('Enquanto isso, os canais, filmes e séries desta lista ficam indisponíveis.')),
     stateActions(again, [
-      h('button.btn', { onclick: () => ctx.editList(list) }, ico('edit'), 'Editar lista'),
+      h('button.btn', { onclick: () => ctx.editList(list) }, ico('edit'), t('Editar lista')),
       S.lists.length > 1
-        ? h('button.btn', { onclick: () => ctx.navigate('#/settings') }, ico('settings'), 'Trocar de lista')
-        : h('button.btn', { onclick: () => ctx.addList() }, ico('plus'), 'Adicionar outra'),
+        ? h('button.btn', { onclick: () => ctx.navigate('#/settings') }, ico('settings'), t('Trocar de lista'))
+        : h('button.btn', { onclick: () => ctx.addList() }, ico('plus'), t('Adicionar outra')),
     ]),
     serverPicker(list),
-    h('button.btn.ghost.small.state-danger', { onclick: remove }, ico('trash'), 'Excluir lista')), 'IPTVKZ');
+    h('button.btn.ghost.small.state-danger', { onclick: remove }, ico('trash'), t('Excluir lista'))), 'IPTVKZ');
   if (TV.on) setTimeout(() => focusEl(again), 30);
 }
 
@@ -813,16 +814,16 @@ function listHost(list) {
 // servidor da lista (que costuma voltar sozinho). O texto do servidor, com os detalhes, continua embaixo.
 function loadErrorTitle(msg) {
   const m = msg || '';
-  if (net.state === 'offline' || navigator.onLine === false) return ['Sem internet', 'Confira o Wi-Fi ou o cabo e toque em “Tentar de novo”.', 'sem-internet'];
-  if (/senha inválidos|recusou o acesso|erro 40[13]/.test(m)) return ['O provedor não aceitou o acesso', 'Confira o usuário e a senha (ou o link) com o seu provedor e, se mudou algo, edite a lista.', 'acesso-recusado'];
+  if (net.state === 'offline' || navigator.onLine === false) return [t('Sem internet'), t('Confira o Wi-Fi ou o cabo e toque em “Tentar de novo”.'), 'sem-internet'];
+  if (/senha inválidos|recusou o acesso|erro 40[13]/.test(m)) return [t('O provedor não aceitou o acesso'), t('Confira o usuário e a senha (ou o link) com o seu provedor e, se mudou algo, edite a lista.'), 'acesso-recusado'];
   // o DNS público diz que o endereço não existe: não adianta conferir letra por letra nem trocar de rede
-  if (/não existe mais na internet/.test(m)) return ['O endereço da lista não existe mais', 'O domínio pode ter expirado ou mudado. Peça o link atualizado ao seu provedor e edite a lista.', 'endereco-inexistente'];
+  if (/não existe mais na internet/.test(m)) return [t('O endereço da lista não existe mais'), t('O domínio pode ter expirado ou mudado. Peça o link atualizado ao seu provedor e edite a lista.'), 'endereco-inexistente'];
   // esta rede não acha o endereço, e não deu para saber se ele existe
-  if (/Esta rede não encontrou o endereço/.test(m)) return ['Endereço da lista não encontrado', 'Esta rede não encontrou o endereço. Confira se o link está certo; se ele funciona em outro aparelho, teste este em outra rede (os dados do celular, por exemplo).', 'endereco'];
-  if (/endereço não encontrado|não existe \(erro 404\)|página, não uma lista/.test(m)) return ['Endereço da lista não encontrado', 'Confira se o link está certo, letra por letra, ou peça o link de novo ao provedor.', 'endereco'];
-  if (/sem espaço para guardar/.test(m)) return ['Aparelho sem espaço', 'A lista não coube no aparelho. Libere espaço (apague apps, fotos ou vídeos que não usa) e toque em “Tentar de novo”.', 'sem-espaco'];
-  if (/não respondeu a tempo|Tempo esgotado|caiu no meio|recusou a conexão|está com problema|pedidos demais|sem caminho/.test(m)) return ['O servidor da lista não respondeu', 'Costuma ser passageiro. Espere um pouco e tente de novo.', 'servidor'];
-  return ['Não foi possível carregar a lista', '', 'lista'];
+  if (/Esta rede não encontrou o endereço/.test(m)) return [t('Endereço da lista não encontrado'), t('Esta rede não encontrou o endereço. Confira se o link está certo; se ele funciona em outro aparelho, teste este em outra rede (os dados do celular, por exemplo).'), 'endereco'];
+  if (/endereço não encontrado|não existe \(erro 404\)|página, não uma lista/.test(m)) return [t('Endereço da lista não encontrado'), t('Confira se o link está certo, letra por letra, ou peça o link de novo ao provedor.'), 'endereco'];
+  if (/sem espaço para guardar/.test(m)) return [t('Aparelho sem espaço'), t('A lista não coube no aparelho. Libere espaço (apague apps, fotos ou vídeos que não usa) e toque em “Tentar de novo”.'), 'sem-espaco'];
+  if (/não respondeu a tempo|Tempo esgotado|caiu no meio|recusou a conexão|está com problema|pedidos demais|sem caminho/.test(m)) return [t('O servidor da lista não respondeu'), t('Costuma ser passageiro. Espere um pouco e tente de novo.'), 'servidor'];
+  return [t('Não foi possível carregar a lista'), '', 'lista'];
 }
 
 function showError() {
@@ -838,25 +839,25 @@ function showError() {
   const triedNote = ((lastError || '').match(/(O outro servidor desta conta[^.]*\.|Os outros \d+ servidores desta conta[^.]*\.)/) || [])[0] || '';
   // problema de endereço/servidor nesta rede: vale tentar outro servidor (ou outro link)
   const addressProblem = blocked || dnsCase || /não respondeu a tempo|Tempo esgotado|recusou a conexão|está com problema|sem caminho/.test(lastError || '');
-  const [title, hint, code] = blocked ? [dnsHidden ? 'Bloqueada pela rede' : 'A rede bloqueou esta lista', ''] : loadErrorTitle(lastError);
+  const [title, hint, code] = blocked ? [dnsHidden ? t('Bloqueada pela rede') : t('A rede bloqueou esta lista'), ''] : loadErrorTitle(lastError);
   showState(h('div.center-state',
     ico('alert'),
     h('h2', title),
     blocked
       ? h('p', dnsHidden
         // o endereço existe (DNS público), mas a rede deste aparelho não o acha
-        ? 'O endereço desta lista existe na internet, mas a rede que este aparelho está usando não o encontra. Isso costuma ser bloqueio da rede ou da operadora, ou problema no DNS do roteador. Não é um problema do IPTVKZ. Em outra rede (os dados do celular, por exemplo) o resultado pode ser outro; consulte o provedor da lista para mais informações.'
-        : 'O endereço desta lista foi bloqueado pela rede ou pela operadora que você está usando agora, e por isso ela não funciona aqui. Não é um problema do IPTVKZ. Consulte o provedor da lista para mais informações e para saber se o acesso é permitido.')
-      : h('p', hint || lastError),
+        ? t('O endereço desta lista existe na internet, mas a rede que este aparelho está usando não o encontra. Isso costuma ser bloqueio da rede ou da operadora, ou problema no DNS do roteador. Não é um problema do IPTVKZ. Em outra rede (os dados do celular, por exemplo) o resultado pode ser outro; consulte o provedor da lista para mais informações.')
+        : t('O endereço desta lista foi bloqueado pela rede ou pela operadora que você está usando agora, e por isso ela não funciona aqui. Não é um problema do IPTVKZ. Consulte o provedor da lista para mais informações e para saber se o acesso é permitido.'))
+      : h('p', hint || tr(lastError)),
     // detalhe embaixo: nos casos de endereço, só o endereço (o texto já está em cima); nos outros, a mensagem do servidor
-    dnsCase ? h('p.faint', { style: { fontSize: '12px' } }, `Endereço: ${listHost(list) || '-'}`, triedNote ? ` · ${triedNote}` : '')
-      : blocked || hint ? h('p.faint', { style: { fontSize: '12px' } }, lastError) : null,
-    stateActions(h('button.btn.primary', { onclick: () => loadActive(true) }, ico('refresh'), 'Tentar de novo'), [
+    dnsCase ? h('p.faint', { style: { fontSize: '12px' } }, t('Endereço: {0}', { 0: listHost(list) || '-' }), triedNote ? ` · ${tr(triedNote)}` : '')
+      : blocked || hint ? h('p.faint', { style: { fontSize: '12px' } }, tr(lastError)) : null,
+    stateActions(h('button.btn.primary', { onclick: () => loadActive(true) }, ico('refresh'), t('Tentar de novo')), [
       // o endereço não funciona nesta rede (bloqueado, não encontrado, fora do ar): outro servidor ou outro link
       addressProblem ? otherAddressButton(list) : null,
       // M3U: "Outro link" já é o Editar
-      list && !(addressProblem && list.type !== 'xtream' && list.source !== 'file') ? h('button.btn', { onclick: () => ctx.editList(list) }, ico('edit'), 'Editar lista') : null,
-      S.lists.length > 1 ? h('button.btn', { onclick: () => ctx.navigate('#/settings') }, ico('settings'), 'Trocar de lista') : null,
+      list && !(addressProblem && list.type !== 'xtream' && list.source !== 'file') ? h('button.btn', { onclick: () => ctx.editList(list) }, ico('edit'), t('Editar lista')) : null,
+      S.lists.length > 1 ? h('button.btn', { onclick: () => ctx.navigate('#/settings') }, ico('settings'), t('Trocar de lista')) : null,
       // bloqueio da rede não é falha do app: não pede relato
       blocked ? null : reportButton({ area: 'lista', momento: 'carregar', erro: code }),
     ]),
@@ -882,8 +883,8 @@ async function loadActive(force = false, { newList = false } = {}) {
   renderNav();
   const token = ++loadToken;
   // o texto acompanha o andamento que o servidor informa (baixando X MB, organizando)
-  const stText = h('span', `Carregando ${list.name}...`);
-  const stHint = h('span.faint', force ? 'Listas grandes podem levar alguns minutos.' : '');
+  const stText = h('span', t('Carregando {name}...', { name: list.name }));
+  const stHint = h('span.faint', force ? t('Listas grandes podem levar alguns minutos.') : '');
   const stBar = h('div.load-bar.hidden', h('i'));
   showLoading = () => {
     const posters = ['movies', 'series', 'mylist', 'favorites', 'history'].includes(parseHash().name);
@@ -899,19 +900,19 @@ async function loadActive(force = false, { newList = false } = {}) {
     if (!p || token !== loadToken) return;
     const mb = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace('.', ',');
     if (p.phase === 'build') {
-      stText.textContent = `Organizando canais, filmes e séries de ${list.name}...`;
+      stText.textContent = t('Organizando canais, filmes e séries de {name}...', { name: list.name });
       stBar.classList.add('hidden');
     } else if (p.got > 0) {
       // 'read': lista de arquivo, lida do aparelho; 'download': baixando do provedor
-      const verb = p.phase === 'read' ? 'Lendo' : 'Baixando';
-      stText.textContent = p.total ? `${verb} ${list.name}: ${mb(p.got)} de ${mb(p.total)} MB` : `${verb} ${list.name}: ${mb(p.got)} MB`;
+      const verb = p.phase === 'read' ? t('Lendo') : t('Baixando');
+      stText.textContent = p.total ? t('{verb} {name}: {2} de {3} MB', { verb, name: list.name, 2: mb(p.got), 3: mb(p.total) }) : `${verb} ${list.name}: ${mb(p.got)} MB`;
       if (p.total) {
         stBar.classList.remove('hidden');
         stBar.firstChild.style.transform = `scaleX(${Math.min(1, p.got / p.total)})`;
       }
-    } else stText.textContent = `Conectando ao provedor de ${list.name}...`;
+    } else stText.textContent = t('Conectando ao provedor de {name}...', { name: list.name });
     // demorou: é o provedor, e só a primeira vez é assim
-    if (p.secs >= 8) stHint.textContent = 'Listas grandes demoram na primeira vez; depois a lista abre na hora.';
+    if (p.secs >= 8) stHint.textContent = t('Listas grandes demoram na primeira vez; depois a lista abre na hora.');
   }, 1000);
   try {
     const t0 = performance.now();
@@ -927,7 +928,7 @@ async function loadActive(force = false, { newList = false } = {}) {
     // a busca e as contagens da barra esperam as outras seções, que continuam chegando por trás
     r.rest.then(() => { if (token === loadToken) { warmSearch(); renderNav(); } }, () => {});
     // não deu para atualizar: a versão guardada continua valendo
-    if (r.warning) toast(r.warning, 'error', 9000);
+    if (r.warning) toast(tr(r.warning), 'error', 9000);
     if (r.shrunk) askShrunk(list, r.shrunk);
     renderListSwitch();
     if (current && current.name === 'settings' && parseHash().name === 'settings') renderNav(); // quem está em Configurações não perde o lugar
@@ -945,19 +946,19 @@ async function loadActive(force = false, { newList = false } = {}) {
 // A última atualização trouxe bem menos itens que antes: a nova já vale, mas a pessoa pode voltar à anterior.
 // Fechar sem escolher deixa para depois (pergunta de novo na próxima abertura).
 async function askShrunk(list, s) {
-  const n = (x) => Number(x).toLocaleString('pt-BR');
-  const v = await confirmDialog('A lista ficou bem menor',
-    `“${list.name}” veio com ${n(s.after)} itens; antes tinha ${n(s.before)}. Pode ser uma mudança do seu provedor (plano ou conteúdo) ou um problema passageiro dele.`,
-    'Voltar à anterior', false, 'Manter a nova');
+  const n = (x) => Number(x).toLocaleString(locale());
+  const v = await confirmDialog(t('A lista ficou bem menor'),
+    t('“{name}” veio com {1} itens; antes tinha {2}. Pode ser uma mudança do seu provedor (plano ou conteúdo) ou um problema passageiro dele.', { name: list.name, 1: n(s.after), 2: n(s.before) }),
+    t('Voltar à anterior'), false, t('Manter a nova'));
   if (v === null) return;
   try {
     await api(`/api/catalog/shrunk?list=${encodeURIComponent(list.id)}&back=${v ? 1 : 0}`, { method: 'POST' });
   } catch (e) {
-    return toast(e.message, 'error');
+    return toast(tr(e.message), 'error');
   }
   if (v) {
     await loadActive();
-    toast('A versão anterior da lista voltou.', 'ok');
+    toast(t('A versão anterior da lista voltou.'), 'ok');
   }
 }
 
@@ -976,7 +977,7 @@ function watchRefresh(listId) {
         warmSearch();
         const playing = isOverlayOpen() || (current && current.name === 'live' && parseHash().params.get('ch'));
         if (!playing) { current = null; route(); }
-        toast('Lista atualizada', 'ok');
+        toast(t('Lista atualizada'), 'ok');
       }
       renderNav();
     } catch {
@@ -1002,7 +1003,7 @@ async function refreshList(id) {
     await saveNow('settings').catch(() => {});
   }
   await loadActive(true);
-  if (appState === 'ready') toast('Lista atualizada', 'ok');
+  if (appState === 'ready') toast(t('Lista atualizada'), 'ok');
 }
 
 // Chamado pelo formulário depois de salvar: torna a lista ativa e carrega (com a tela de progresso).
@@ -1037,7 +1038,7 @@ async function deleteList(id) {
     current = null;
     route();
   }
-  toast('Lista excluída');
+  toast(t('Lista excluída'));
 }
 
 // ---------- busca e teclado ----------
@@ -1045,6 +1046,11 @@ async function deleteList(id) {
 const search = $('#globalSearch');
 $('.search .ico').innerHTML = icon('search');
 $('#topSettings .ico').innerHTML = icon('settings');
+// textos fixos do index.html (vêm em português)
+search.placeholder = t('Buscar canais, filmes e séries  ( / )');
+$('#topSettings').title = t('Configurações');
+$('#topSettings').setAttribute('aria-label', t('Configurações'));
+if ($('#viewSwitch')) $('#viewSwitch').setAttribute('aria-label', t('Visualização'));
 
 // Seletor de visualização ao lado da busca (Clássica / Streaming). Botões comuns: clique, toque ou OK do controle.
 function renderViewSwitch() {
@@ -1094,7 +1100,7 @@ function handleBack(e) {
   const menu = document.querySelector('.pmenu:not(.hidden)');
   if (menu) {
     menu.classList.add('hidden');
-    const gear = menu.parentElement.querySelector('.pbtn[title^="Áudio"]');
+    const gear = menu.parentElement.querySelector('.pbtn[data-btn="audioLang"]');
     if (TV.on && gear) gear.focus();
     return true;
   }
@@ -1122,7 +1128,7 @@ function handleBack(e) {
       return true;
     }
     // sem para onde voltar: pergunta antes de sair
-    confirmDialog('Sair do IPTVKZ?', 'O aplicativo será fechado nesta TV.', 'Sair').then((yes) => { if (yes) { flushSaves(); exitApp(); } });
+    confirmDialog(t('Sair do IPTVKZ?'), t('O aplicativo será fechado nesta TV.'), t('Sair')).then((yes) => { if (yes) { flushSaves(); exitApp(); } });
     return true;
   }
   // App Android no celular: Voltar refaz o caminho de telas; sem nada para voltar, um segundo Voltar fecha o app
@@ -1144,7 +1150,7 @@ function handleBack(e) {
       return true;
     }
     exitArmed = Date.now();
-    toast('Toque em Voltar de novo para sair', 'info', 2500);
+    toast(t('Toque em Voltar de novo para sair'), 'info', 2500);
     return true;
   }
   return false;
@@ -1279,8 +1285,8 @@ async function waitForInternet() {
   await new Promise((resolve) => {
     let timer = null;
     let busy = false;
-    const note = h('p.faint', 'Tentando de novo a cada 5 segundos.');
-    const btn = h('button.btn.primary.big', { style: { marginTop: '10px' }, onclick: () => tryAgain() }, ico('refresh'), 'Tentar de novo');
+    const note = h('p.faint', t('Tentando de novo a cada 5 segundos.'));
+    const btn = h('button.btn.primary.big', { style: { marginTop: '10px' }, onclick: () => tryAgain() }, ico('refresh'), t('Tentar de novo'));
     const done = () => {
       clearInterval(timer);
       window.removeEventListener('online', tryAgain);
@@ -1289,16 +1295,16 @@ async function waitForInternet() {
     async function tryAgain() {
       if (busy) return;
       busy = true;
-      note.textContent = 'Verificando a conexão...';
+      note.textContent = t('Verificando a conexão...');
       const ok = await hasInternet();
       busy = false;
       if (ok) return done();
-      note.textContent = 'Ainda sem internet. Tentando de novo a cada 5 segundos.';
+      note.textContent = t('Ainda sem internet. Tentando de novo a cada 5 segundos.');
     }
     showState(h('div.center-state.welcome.offline',
       h('img.logo-big', { src: '/img/icon-256.webp', alt: '' }),
-      h('h2', 'Sem internet'),
-      h('p', 'O IPTVKZ precisa de internet para carregar a lista e os vídeos. Confira o Wi-Fi ou o cabo do aparelho; o app continua assim que a conexão voltar.'),
+      h('h2', t('Sem internet')),
+      h('p', t('O IPTVKZ precisa de internet para carregar a lista e os vídeos. Confira o Wi-Fi ou o cabo do aparelho; o app continua assim que a conexão voltar.')),
       btn, note), 'IPTVKZ');
     hideSplash();
     if (TV.on || KB.on) setTimeout(() => focusEl(btn), 30);
@@ -1315,22 +1321,22 @@ debugSection('app', () => {
   const rows = [];
   const route = parseHash().name;
   if (c) {
-    const n = (x) => x.toLocaleString('pt-BR');
-    rows.push(['Lista', `${(activeList() || {}).name || '—'} · ${n(c.live.items.length)} canais · ${n(c.movies.items.length)} filmes · ${n(c.series.items.length)} séries`, '',
-      lastLoad ? `carregou em ${n(lastLoad.ms)} ms` : '', tone(lastLoad && lastLoad.ms, 3000, 10000)]);
+    const n = (x) => x.toLocaleString(locale());
+    rows.push([t('Lista'), t('{0} · {1} canais · {2} filmes · {3} séries', { 0: (activeList() || {}).name || '—', 1: n(c.live.items.length), 2: n(c.movies.items.length), 3: n(c.series.items.length) }), '',
+      lastLoad ? t('carregou em {0} ms', { 0: n(lastLoad.ms) }) : '', tone(lastLoad && lastLoad.ms, 3000, 10000)]);
     // última vez que a lista veio do provedor: quanto levou o download e qual pedido foi o mais lento
-    const t = c.timing;
-    if (t && t.download != null) {
-      const sec = (ms) => `${(ms / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s`;
-      const slow = Object.entries(t).filter(([k, v]) => typeof v === 'number' && !['total', 'download', 'login', 'MB', 'memMB', 'travadoMs', 'montar', 'converter'].includes(k)).sort((a, b) => b[1] - a[1])[0];
-      rows.push(['Baixar lista', `${sec(t.download)} do provedor${t.parallel === false ? ' (pouca memória: em partes)' : ''}${t.MB ? ` · ${n(t.MB)} MB` : ''}`, tone(t.download, 8000, 25000),
-        slow ? `mais lento: ${slow[0].replace(/_/g, ' ')} ${sec(slow[1])}` : '', tone(slow && slow[1], 5000, 15000)]);
+    const tm = c.timing;
+    if (tm && tm.download != null) {
+      const sec = (ms) => `${(ms / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 })} s`;
+      const slow = Object.entries(tm).filter(([k, v]) => typeof v === 'number' && !['total', 'download', 'login', 'MB', 'memMB', 'travadoMs', 'montar', 'converter'].includes(k)).sort((a, b) => b[1] - a[1])[0];
+      rows.push([t('Baixar lista'), t('{0} do provedor{1}{2}', { 0: sec(tm.download), 1: tm.parallel === false ? t(' (pouca memória: em partes)') : '', 2: tm.MB ? ` · ${n(tm.MB)} MB` : '' }), tone(tm.download, 8000, 25000),
+        slow ? t('mais lento: {0} {1}', { 0: slow[0].replace(/_/g, ' '), 1: sec(slow[1]) }) : '', tone(slow && slow[1], 5000, 15000)]);
     }
     // a última montagem desta lista no aparelho: quanto levou, memória e quanto o servidor ficou sem responder
-    if (t && (t.montar != null || t.converter != null)) {
-      const sec = (ms) => `${(ms / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s`;
-      rows.push(['Montar lista', [t.montar != null ? `${sec(t.montar)} montar` : '', t.converter != null ? `${sec(t.converter)} converter` : ''].filter(Boolean).join(' · '), tone((t.montar || 0) + (t.converter || 0), 5000, 20000),
-        t.memMB ? `pico ${n(t.memMB)} MB · servidor parado ${sec(t.travadoMs || 0)}` : '', tone(t.travadoMs, 1000, 4000)]);
+    if (tm && (tm.montar != null || tm.converter != null)) {
+      const sec = (ms) => `${(ms / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 })} s`;
+      rows.push([t('Montar lista'), [tm.montar != null ? t('{0} montar', { 0: sec(tm.montar) }) : '', tm.converter != null ? t('{0} converter', { 0: sec(tm.converter) }) : ''].filter(Boolean).join(' · '), tone((tm.montar || 0) + (tm.converter || 0), 5000, 20000),
+        tm.memMB ? t('pico {0} MB · servidor parado {1}', { 0: n(tm.memMB), 1: sec(tm.travadoMs || 0) }) : '', tone(tm.travadoMs, 1000, 4000)]);
     }
     // servidor agora (medido a cada 5 s com o modo de depuração aberto)
     if (Date.now() - diagAt > 5000) {
@@ -1339,15 +1345,15 @@ debugSection('app', () => {
     }
     if (diagInfo) {
       const cold = diagInfo.coldRead && diagInfo.coldRead.listId === c.listId ? diagInfo.coldRead : null;
-      rows.push(['Servidor', `${n(diagInfo.memMB)} MB de memória`, tone(diagInfo.memMB, 500, 900),
-        cold ? `abrir com o app fechado: ${n(cold.ms)} ms` : '', tone(cold && cold.ms, 1000, 4000)]);
+      rows.push([t('Servidor'), t('{0} MB de memória', { 0: n(diagInfo.memMB) }), tone(diagInfo.memMB, 500, 900),
+        cold ? t('abrir com o app fechado: {0} ms', { 0: n(cold.ms) }) : '', tone(cold && cold.ms, 1000, 4000)]);
     }
-  } else rows.push(['Lista', appState === 'loading' ? 'carregando...' : appState === 'error' ? 'erro ao carregar' : 'nenhuma', appState === 'error' ? 'bad' : '']);
+  } else rows.push([t('Lista'), appState === 'loading' ? 'carregando...' : appState === 'error' ? t('erro ao carregar') : 'nenhuma', appState === 'error' ? 'bad' : '']);
   const nodes = document.getElementsByTagName('*').length;
   const imgs = [...document.images];
   const pending = imgs.filter((i) => !i.complete).length;
-  rows.push(['Tela', `${route} · ${document.querySelectorAll('#view .poster, #view .ch-card, #view .ep').length} itens`, '',
-    `${nodes.toLocaleString('pt-BR')} elementos · ${imgs.length} imagens${pending ? ` (${pending} carregando)` : ''}`, tone(nodes, 3000, 8000)]);
+  rows.push([t('Tela'), `${route} · ${document.querySelectorAll('#view .poster, #view .ch-card, #view .ep').length} itens`, '',
+    `${nodes.toLocaleString(locale())} elementos · ${imgs.length} imagens${pending ? ` (${pending} carregando)` : ''}`, tone(nodes, 3000, 8000)]);
   return rows;
 });
 
@@ -1355,7 +1361,7 @@ debugSection('app', () => {
   setTimeout(hideSplash, 15000);
   detectTv();
   // o atalho "/" da busca só existe com teclado: na TV (e no app Android, que liga o modo TV) e no celular, sem ele
-  if (TV.on || window.matchMedia('(hover: none) and (pointer: coarse)').matches) search.placeholder = 'Buscar canais, filmes e séries';
+  if (TV.on || window.matchMedia('(hover: none) and (pointer: coarse)').matches) search.placeholder = t('Buscar canais, filmes e séries');
   initKeyDebug();
   document.addEventListener('focusin', () => { if (TV.on || KB.on) syncFocus(); });
   // PC: usar o mouse desliga o modo teclado (o pequeno limite ignora o "movimento" que a rolagem simula)
@@ -1368,7 +1374,7 @@ debugSection('app', () => {
   try {
     await loadState();
   } catch (e) {
-    showState(h('div.center-state', h('h2', 'Servidor indisponível'), h('p', 'Abra o IPTVKZ pelo atalho da área de trabalho (ou rode “npm start”).')), 'IPTVKZ');
+    showState(h('div.center-state', h('h2', t('Servidor indisponível')), h('p', t('Abra o IPTVKZ pelo atalho da área de trabalho (ou rode “npm start”).'))), 'IPTVKZ');
     hideSplash();
     return;
   }
