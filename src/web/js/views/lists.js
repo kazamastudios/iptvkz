@@ -1,4 +1,5 @@
 // Formulário de lista (M3U link / arquivo / Xtream) e tela de boas-vindas.
+import { t, locale, tr } from '../core/i18n.js';
 import { h, ico, modal, uid, toast, confirmDialog, loadQrLib } from '../core/util.js';
 import { S, saveNow, api } from '../core/store.js';
 import { TV, focusEl } from '../tv/tv.js';
@@ -30,8 +31,8 @@ function pairingBox(onList, onRestore, onReady) {
     qr.addData(r.url);
     qr.make();
     box.replaceChildren(
-      h('img.pair-qr', { src: qr.createDataURL(6, 3), alt: 'QR Code para adicionar a lista pelo celular' }),
-      h('div', h('b', TV.on ? 'Mais rápido pelo celular' : 'Ou mande pelo celular'), h('p.muted', `Escaneie com a câmera, no mesmo Wi-Fi ${TV.on ? 'da TV' : 'deste computador'}, e preencha a lista por lá. Uma lista baixada no celular entra por “Lista IPTVKZ”.`)));
+      h('img.pair-qr', { src: qr.createDataURL(6, 3), alt: t('QR Code para adicionar a lista pelo celular') }),
+      h('div', h('b', TV.on ? t('Mais rápido pelo celular') : t('Ou mande pelo celular')), h('p.muted', t('Escaneie com a câmera, no mesmo Wi-Fi {0}, e preencha a lista por lá. Uma lista baixada no celular entra por “Lista IPTVKZ”.', { 0: TV.on ? t('da TV') : t('deste computador') }))));
     box.classList.remove('hidden');
     if (onReady) onReady();
     poll();
@@ -60,13 +61,13 @@ function headOf(file) {
 // Igual a m3uFileProblem do servidor (src/server/util.js): o erro aparece na hora em que o arquivo é escolhido.
 function m3uFileProblem(head) {
   const h = String(head || '').replace(/^(\uFEFF|\u00EF\u00BB\u00BF)/, '');
-  if (!h.trim()) return 'O arquivo está vazio.';
+  if (!h.trim()) return t('O arquivo está vazio.');
   if (/\u0000/.test(h) || /^(PK\u0003\u0004|MZ|%PDF|\u007FELF|\u0089PNG|GIF8|\u00FF\u00D8)/.test(h) || /^[^]{4}ftyp/.test(h)) {
-    return 'Esse arquivo não é uma lista: parece um app, um vídeo, uma imagem ou um documento. Escolha o arquivo .m3u que o provedor mandou.';
+    return t('Esse arquivo não é uma lista: parece um app, um vídeo, uma imagem ou um documento. Escolha o arquivo .m3u que o provedor mandou.');
   }
-  if (/^\s*</.test(h)) return 'Esse arquivo é uma página da internet, não uma lista M3U. Escolha o arquivo .m3u que o provedor mandou.';
+  if (/^\s*</.test(h)) return t('Esse arquivo é uma página da internet, não uma lista M3U. Escolha o arquivo .m3u que o provedor mandou.');
   if (!/^\s*(#EXTM3U|#EXTINF|#EXTGRP|(https?|rtmp|rtsp|udp|rtp):\/\/)/i.test(h) && !/^#EXTINF/im.test(h)) {
-    return 'Esse arquivo não é uma lista M3U. Escolha o arquivo .m3u que o provedor mandou.';
+    return t('Esse arquivo não é uma lista M3U. Escolha o arquivo .m3u que o provedor mandou.');
   }
   return null;
 }
@@ -80,7 +81,7 @@ const nativeTvApp = () => !!(window.webOSSystem || window.PalmSystem ||
   (androidApp() && !(androidPhoneApp() && window.IPTVKZAndroid.canPickFiles && window.IPTVKZAndroid.canPickFiles())));
 // O próprio aparelho é o celular: QR Code não serve (seria escanear a si mesmo).
 // Celular com um APK antigo (sem o seletor de arquivos): não há QR Code para indicar, só atualizar o app.
-const OLD_APP = 'Este app ainda não abre arquivos no celular: atualize o IPTVKZ (Configurações) e tente de novo.';
+const OLD_APP = t('Este app ainda não abre arquivos no celular: atualize o IPTVKZ (Configurações) e tente de novo.');
 const isPhoneDevice = () => !TV.on && (androidPhoneApp() || window.matchMedia('(hover: none) and (pointer: coarse)').matches);
 
 // Baixa o arquivo da lista direto no aparelho (computador, celular, navegador).
@@ -89,12 +90,12 @@ export function downloadList(list) {
   const native = window.IPTVKZAndroid;
   if (native) {
     // App Android: o WebView não salva downloads. O app abre o "Salvar como" e grava o arquivo.
-    if (!native.saveFile) return toast('Atualize o IPTVKZ para baixar a lista neste aparelho.', 'error');
+    if (!native.saveFile) return toast(t('Atualize o IPTVKZ para baixar a lista neste aparelho.'), 'error');
     const slug = String(list.name || 'lista').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'lista';
     window.__iptvkzSaved = (ok) => {
       window.__iptvkzSaved = null;
-      if (ok === true) toast('Lista salva. Em outro aparelho, use “Adicionar lista” › “Lista IPTVKZ”.', 'ok', 6000);
-      else if (ok === false) toast('Não foi possível salvar o arquivo da lista.', 'error');
+      if (ok === true) toast(t('Lista salva. Em outro aparelho, use “Adicionar lista” › “Lista IPTVKZ”.'), 'ok', 6000);
+      else if (ok === false) toast(t('Não foi possível salvar o arquivo da lista.'), 'error');
     };
     native.saveFile(location.origin + path, `iptvkz-lista-${slug}.json`);
     return;
@@ -105,26 +106,31 @@ export function downloadList(list) {
 // Resumo do arquivo de lista baixada, mostrado antes de carregar.
 // replacing: nome da lista que o arquivo vai substituir (Editar); sem ele, a lista entra junto com as outras.
 function loadText(s, replacing) {
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const when = s.createdAt ? ` em ${new Date(s.createdAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : '';
-  const text = `${s.names.join(', ') || plural(s.lists, 'lista', 'listas')}, baixada${when}, com `
-    + `${plural(s.favorites, 'favorito', 'favoritos')} e ${plural(s.history, 'item', 'itens')} no histórico. `
-    + (replacing ? `Ela substitui “${replacing}” e já abre.` : 'Ela entra junto com as listas que já estão aqui e já abre.')
-    // no Editar, só a primeira lista do arquivo entra no lugar da editada (backup.js, retarget)
-    + (replacing && s.lists > 1 ? ` O arquivo tem ${s.lists} listas: só a primeira (${s.names[0] || 'lista 1'}) entra; para as outras, use “Adicionar lista”.` : '');
+  const names = s.names.join(', ') || (s.lists === 1 ? t('{n} lista', { n: 1 }) : t('{n} listas', { n: s.lists }));
+  const vars = {
+    names,
+    favorites: s.favorites === 1 ? t('{n} favorito', { n: 1 }) : t('{n} favoritos', { n: s.favorites }),
+    history: s.history === 1 ? t('{n} item', { n: 1 }) : t('{n} itens', { n: s.history }),
+  };
+  let text = s.createdAt
+    ? t('{names}, baixada em {when}, com {favorites} e {history} no histórico.', { ...vars, when: new Date(s.createdAt).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) })
+    : t('{names}, baixada, com {favorites} e {history} no histórico.', vars);
+  text += ' ' + (replacing ? t('Ela substitui “{name}” e já abre.', { name: replacing }) : t('Ela entra junto com as listas que já estão aqui e já abre.'));
+  // no Editar, só a primeira lista do arquivo entra no lugar da editada (backup.js, retarget)
+  if (replacing && s.lists > 1) text += ' ' + t('O arquivo tem {n} listas: só a primeira ({first}) entra; para as outras, use “Adicionar lista”.', { n: s.lists, first: s.names[0] || t('lista 1') });
   return text;
 }
 
 // Confirma e aplica: apply faz a chamada que junta a lista nesta TV/computador.
 async function confirmLoad(s, apply, replacing) {
-  if (!await confirmDialog('Carregar lista?', loadText(s, replacing), 'Carregar lista')) return false;
+  if (!await confirmDialog(t('Carregar lista?'), loadText(s, replacing), t('Carregar lista'))) return false;
   try {
     await apply();
-    toast('Lista carregada', 'ok');
+    toast(t('Lista carregada'), 'ok');
     setTimeout(() => location.reload(), 800);
     return true;
   } catch (e) {
-    toast(e.message, 'error');
+    toast(tr(e.message), 'error');
     return false;
   }
 }
@@ -138,12 +144,12 @@ async function confirmRestore(s, token, closeForm) {
 
 // TV: QR Code para baixar uma lista no celular (com favoritos e histórico dela).
 export function openListSave(list) {
-  const status = h('p.muted', 'Preparando o QR Code...');
+  const status = h('p.muted', t('Preparando o QR Code...'));
   const qrBox = h('div.pair-box.hidden');
   let token = null;
   let timer = null;
   let stopped = false;
-  const m = modal(`Baixar “${list.name}” no celular`, h('div', qrBox, status), {
+  const m = modal(t('Baixar “{name}” no celular', { name: list.name }), h('div', qrBox, status), {
     onClose() {
       stopped = true;
       clearTimeout(timer);
@@ -155,8 +161,8 @@ export function openListSave(list) {
     const r = await api(`/api/pair/status?token=${token}`).catch(() => null);
     if (stopped) return;
     if (r && r.downloaded) {
-      status.replaceChildren(h('b', 'Lista baixada no celular.'), h('br'),
-        'Para usar em outro aparelho, abra “Adicionar lista” nele, escaneie o QR Code e escolha “Lista IPTVKZ” no celular.');
+      status.replaceChildren(h('b', t('Lista baixada no celular.')), h('br'),
+        t('Para usar em outro aparelho, abra “Adicionar lista” nele, escaneie o QR Code e escolha “Lista IPTVKZ” no celular.'));
     }
     timer = setTimeout(poll, 2000);
   };
@@ -167,7 +173,7 @@ export function openListSave(list) {
     if (stopped) return;
     if (!r || !r.available) {
       if (nativeTvApp()) {
-        status.textContent = 'Não foi possível mostrar o QR Code. Confira se a TV está conectada à rede de casa e tente de novo.';
+        status.textContent = t('Não foi possível mostrar o QR Code. Confira se a TV está conectada à rede de casa e tente de novo.');
         return;
       }
       m.close();
@@ -181,12 +187,12 @@ export function openListSave(list) {
     qr.addData(`${r.url}?lista=${encodeURIComponent(list.id)}`);
     qr.make();
     qrBox.replaceChildren(
-      h('img.pair-qr', { src: qr.createDataURL(6, 3), alt: 'QR Code para baixar a lista no celular' }),
-      h('div', h('b', 'Pelo celular'), h('p.muted', 'Escaneie com a câmera, no mesmo Wi-Fi da TV, e toque em “Baixar lista”. O arquivo leva a lista, os favoritos e o histórico dela, com a senha da lista: guarde com cuidado.')));
+      h('img.pair-qr', { src: qr.createDataURL(6, 3), alt: t('QR Code para baixar a lista no celular') }),
+      h('div', h('b', t('Pelo celular')), h('p.muted', t('Escaneie com a câmera, no mesmo Wi-Fi da TV, e toque em “Baixar lista”. O arquivo leva a lista, os favoritos e o histórico dela, com a senha da lista: guarde com cuidado.'))));
     qrBox.classList.remove('hidden');
-    status.textContent = 'Aguardando o download no celular...';
+    status.textContent = t('Aguardando o download no celular...');
     poll();
-  })().catch(() => { status.textContent = 'Não foi possível preparar o QR Code. Tente de novo.'; });
+  })().catch(() => { status.textContent = t('Não foi possível preparar o QR Code. Tente de novo.'); });
 }
 
 // Editar pelo celular: QR Code que abre no celular a lista com as abas Dados e Servidores, Atualizar, Excluir e
@@ -195,12 +201,12 @@ export function openListSave(list) {
 export function openListPhone(list, opts = {}) {
   let m = null;
   const box = phoneEditBox(list, { ...opts, onClosed: () => m && m.close() });
-  m = modal(`Editar “${list.name}” pelo celular`, box.el, { onClose: box.stop });
+  m = modal(t('Editar “{name}” pelo celular', { name: list.name }), box.el, { onClose: box.stop });
   box.start();
 }
 
 function phoneEditBox(list, { onSaved, onRefresh, onDelete, onClosed } = {}) {
-  const status = h('p.muted', 'Preparando o QR Code...');
+  const status = h('p.muted', t('Preparando o QR Code...'));
   const qrBox = h('div.pair-box.hidden');
   let token = null;
   let timer = null;
@@ -211,7 +217,7 @@ function phoneEditBox(list, { onSaved, onRefresh, onDelete, onClosed } = {}) {
     if (token) api('/api/pair/end', { method: 'POST', body: JSON.stringify({ token }) }).catch(() => {});
     token = null;
   };
-  const hhmm = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const hhmm = () => new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
   async function apply(e) {
     const i = S.lists.findIndex((l) => l.id === e.id);
     if (i < 0) return;
@@ -219,14 +225,14 @@ function phoneEditBox(list, { onSaved, onRefresh, onDelete, onClosed } = {}) {
     if (e.action === 'delete') {
       stop();
       if (onClosed) onClosed();
-      toast(`“${old.name}” foi excluída pelo celular`, 'ok');
+      toast(t('“{name}” foi excluída pelo celular', { name: old.name }), 'ok');
       if (onDelete) onDelete(old.id);
       return;
     }
     if (e.action === 'refresh') {
-      status.textContent = 'Atualizando a lista...';
+      status.textContent = t('Atualizando a lista...');
       if (onRefresh) await onRefresh(old.id);
-      status.textContent = `Lista atualizada às ${hhmm()}. Pode continuar editando pelo celular.`;
+      status.textContent = t('Lista atualizada às {0}. Pode continuar editando pelo celular.', { 0: hhmm() });
       return;
     }
     const f = e.fields || {};
@@ -239,8 +245,8 @@ function phoneEditBox(list, { onSaved, onRefresh, onDelete, onClosed } = {}) {
     const conn = ['server', 'username', 'password', 'url'].some((k) => next[k] !== old[k]);
     S.lists[i] = next;
     await saveNow('lists');
-    toast('Lista salva pelo celular', 'ok');
-    status.textContent = `Salvo às ${hhmm()}. Pode continuar editando pelo celular.`;
+    toast(t('Lista salva pelo celular'), 'ok');
+    status.textContent = t('Salvo às {0}. Pode continuar editando pelo celular.', { 0: hhmm() });
     if (conn && onSaved) onSaved(next);
     else window.dispatchEvent(new HashChangeEvent('hashchange'));
   }
@@ -249,7 +255,7 @@ function phoneEditBox(list, { onSaved, onRefresh, onDelete, onClosed } = {}) {
     const r = await api(`/api/pair/status?token=${token}`).catch(() => null);
     if (stopped) return;
     if (r && r.edit) {
-      await apply(r.edit).catch(() => toast('Não foi possível aplicar a mudança do celular', 'error'));
+      await apply(r.edit).catch(() => toast(t('Não foi possível aplicar a mudança do celular'), 'error'));
       if (stopped || r.edit.action === 'delete') return;
     }
     timer = setTimeout(poll, 2000);
@@ -263,7 +269,7 @@ function phoneEditBox(list, { onSaved, onRefresh, onDelete, onClosed } = {}) {
     const r = await api('/api/pair/start', { method: 'POST', body: JSON.stringify({ address, list: list.id, mode: 'edit', accent: theme().accent }) }).catch(() => null);
     if (stopped) return;
     if (!r || !r.available) {
-      status.textContent = `Não foi possível mostrar o QR Code. Confira se ${TV.on ? 'a TV' : 'este computador'} está conectado à rede de casa e tente de novo.`;
+      status.textContent = t('Não foi possível mostrar o QR Code. Confira se {0} está conectado à rede de casa e tente de novo.', { 0: TV.on ? t('a TV') : t('este computador') });
       return;
     }
     token = r.token;
@@ -273,12 +279,12 @@ function phoneEditBox(list, { onSaved, onRefresh, onDelete, onClosed } = {}) {
     qr.addData(r.url);
     qr.make();
     qrBox.replaceChildren(
-      h('img.pair-qr', { src: qr.createDataURL(6, 3), alt: 'QR Code para editar a lista pelo celular' }),
-      h('div', h('b', 'Pelo celular'), h('p.muted', `Escaneie com a câmera, no mesmo Wi-Fi ${TV.on ? 'da TV' : 'deste computador'}. No celular dá para mudar os dados e os servidores, atualizar ou excluir a lista; cada “Salvar” chega aqui na hora.`)));
+      h('img.pair-qr', { src: qr.createDataURL(6, 3), alt: t('QR Code para editar a lista pelo celular') }),
+      h('div', h('b', t('Pelo celular')), h('p.muted', t('Escaneie com a câmera, no mesmo Wi-Fi {0}. No celular dá para mudar os dados e os servidores, atualizar ou excluir a lista; cada “Salvar” chega aqui na hora.', { 0: TV.on ? t('da TV') : t('deste computador') }))));
     qrBox.classList.remove('hidden');
-    status.textContent = 'Aguardando o celular...';
+    status.textContent = t('Aguardando o celular...');
     poll();
-  })().catch(() => { status.textContent = 'Não foi possível preparar o QR Code. Tente de novo.'; });
+  })().catch(() => { status.textContent = t('Não foi possível preparar o QR Code. Tente de novo.'); });
   return { el: h('div', qrBox, status), start, stop };
 }
 
@@ -324,14 +330,14 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // rede deste aparelho bloqueia (em outra rede pode funcionar), do endereço que não existe mais e da conta recusada.
 // O mesmo texto está na página de editar pelo celular (src/server/pairing.js).
 export const SERVER_FAIL = {
-  offline: 'fora do ar',
-  blocked: 'bloqueado pela rede',
-  gone: 'endereço não existe',
-  notfound: 'endereço não encontrado',
-  expired: 'conta vencida',
-  banned: 'conta bloqueada',
-  disabled: 'conta desativada',
-  refused: 'recusou o acesso',
+  offline: t('fora do ar'),
+  blocked: t('bloqueado pela rede'),
+  gone: t('endereço não existe'),
+  notfound: t('endereço não encontrado'),
+  expired: t('conta vencida'),
+  banned: t('conta bloqueada'),
+  disabled: t('conta desativada'),
+  refused: t('recusou o acesso'),
 };
 
 // Servidores de uma lista Xtream (mesmo usuário e senha): o em uso primeiro, depois os outros, do mais rápido ao
@@ -347,10 +353,10 @@ export function openServers(list, onChanged, onClose, { add = false } = {}) {
   const err = h('div.error-box.hidden');
   const showErr = (msg, warn = false) => { err.textContent = msg; err.classList.toggle('hidden', !msg); err.classList.toggle('warn-box', !!warn); };
   const rowsBox = h('div.speed-box');
-  const addInput = h('input.input', { placeholder: 'http://servidor.com:8080 (pode colar vários)', autocomplete: 'off' });
+  const addInput = h('input.input', { placeholder: t('http://servidor.com:8080 (pode colar vários)'), autocomplete: 'off' });
   const addBox = h('div.row.hidden.add-server', { style: { gap: '8px', marginBottom: '10px' } }, addInput,
-    h('button.btn.small', { type: 'button', onclick: () => addFromInput() }, 'Adicionar'));
-  const addBtn = h('button.btn.small.ghost', { type: 'button', onclick: () => { addBox.classList.remove('hidden'); addInput.focus(); } }, ico('plus'), 'Adicionar servidor');
+    h('button.btn.small', { type: 'button', onclick: () => addFromInput() }, t('Adicionar')));
+  const addBtn = h('button.btn.small.ghost', { type: 'button', onclick: () => { addBox.classList.remove('hidden'); addInput.focus(); } }, ico('plus'), t('Adicionar servidor'));
 
   async function save(newMain) {
     const changed = newMain && newMain !== main;
@@ -361,7 +367,7 @@ export function openServers(list, onChanged, onClose, { add = false } = {}) {
     list = S.lists[i];
     await saveNow('lists');
     render();
-    if (changed) { toast(`Usando ${short(main)}`, 'ok'); onChanged && onChanged(list); }
+    if (changed) { toast(t('Usando {0}', { 0: short(main) }), 'ok'); onChanged && onChanged(list); }
   }
   function addFromInput() {
     const info = {};
@@ -370,11 +376,11 @@ export function openServers(list, onChanged, onClose, { add = false } = {}) {
     const got = parsed.filter((s) => !have.has(serverKey(s)));
     const repeated = parsed.length - got.length + info.repeated;
     if (!got.length) {
-      if (!parsed.length) return showErr(addInput.value.trim() ? 'Endereço não reconhecido. Ex.: http://servidor.com:8080' : '');
-      return showErr(parsed.length === 1 ? `${short(parsed[0])} já está nesta lista de servidores.` : 'Esses servidores já estão nesta lista.');
+      if (!parsed.length) return showErr(addInput.value.trim() ? t('Endereço não reconhecido. Ex.: http://servidor.com:8080') : '');
+      return showErr(parsed.length === 1 ? t('{0} já está nesta lista de servidores.', { 0: short(parsed[0]) }) : t('Esses servidores já estão nesta lista.'));
     }
     showErr('');
-    if (repeated) toast(`${plural(repeated, 'endereço repetido ficou', 'endereços repetidos ficaram')} de fora`, 'info');
+    if (repeated) toast(t('{0} de fora', { 0: plural(repeated, t('endereço repetido ficou'), t('endereços repetidos ficaram')) }), 'info');
     others.push(...got);
     addInput.value = '';
     addBox.classList.add('hidden');
@@ -391,15 +397,15 @@ export function openServers(list, onChanged, onClose, { add = false } = {}) {
       const r = results.get(s);
       return h('div.speed-row' + (i === 0 ? '.best' : ''),
         h('span.speed-host', short(s)),
-        i === 0 ? h('span.badge.onair', 'EM USO') : null,
-        s === best ? h('span.badge.gold', 'mais rápido') : null,
+        i === 0 ? h('span.badge.onair', t('EM USO')) : null,
+        s === best ? h('span.badge.gold', t('mais rápido')) : null,
         // bloqueado pela rede e endereço não encontrado em amarelo: o servidor pode estar funcionando (em outra rede)
-        r ? h('span.' + (r.ms == null ? (r.state === 'blocked' || r.state === 'notfound' ? 'warn' : 'bad') : r.ms < 800 ? 'good' : r.ms < 2000 ? 'warn' : 'bad'), r.ms == null ? SERVER_FAIL[r.state] || 'não respondeu' : `${r.ms} ms`)
+        r ? h('span.' + (r.ms == null ? (r.state === 'blocked' || r.state === 'notfound' ? 'warn' : 'bad') : r.ms < 800 ? 'good' : r.ms < 2000 ? 'warn' : 'bad'), r.ms == null ? SERVER_FAIL[r.state] || t('não respondeu') : `${r.ms} ms`)
           : testing ? h('span.faint', 'testando...') : null,
-        i > 0 && !(r && r.ms == null) ? h('button.btn.small', { type: 'button', onclick: () => save(s) }, 'Usar este') : null,
+        i > 0 && !(r && r.ms == null) ? h('button.btn.small', { type: 'button', onclick: () => save(s) }, t('Usar este')) : null,
         i > 0 ? h('button.icon-btn', {
           type: 'button',
-          title: 'Tirar este servidor',
+          title: t('Tirar este servidor'),
           onclick: () => { others = others.filter((x) => x !== s); results.delete(s); save(); },
         }, ico('trash')) : null);
     }));
@@ -426,29 +432,29 @@ export function openServers(list, onChanged, onClose, { add = false } = {}) {
           await save();
         } else render();
         const best = r.fastest >= 0 ? r.results[r.fastest] : null;
-        if (best && r.fastest > 0) toast(`${short(best.server)} está mais rápido que o em uso`, 'info');
+        if (best && r.fastest > 0) toast(t('{0} está mais rápido que o em uso', { 0: short(best.server) }), 'info');
         // bloqueado pela rede não é servidor caído: em outra rede (os dados do celular, por exemplo) pode funcionar
         const blockedN = r.results.filter((x) => x.state === 'blocked').length;
         if (blockedN) {
           // aviso, não erro: o servidor pode estar funcionando
-          showErr(`${blockedN === 1 ? 'Um servidor está bloqueado' : `${blockedN} servidores estão bloqueados`} pela rede deste aparelho (operadora ou roteador), não fora do ar. Em outra rede, como os dados do celular, ${blockedN === 1 ? 'ele pode funcionar' : 'eles podem funcionar'}.`, true);
+          showErr(t('{0} pela rede deste aparelho (operadora ou roteador), não fora do ar. Em outra rede, como os dados do celular, {1}.', { 0: blockedN === 1 ? t('Um servidor está bloqueado') : t('{n} servidores estão bloqueados', { n: blockedN }), 1: blockedN === 1 ? t('ele pode funcionar') : t('eles podem funcionar') }), true);
         }
       } catch (e2) {
-        showErr(e2.message || String(e2));
+        showErr(tr(e2.message || String(e2)));
       } finally {
         testing = false;
         render();
         testBtn.disabled = false;
-        testBtn.replaceChildren(ico('refresh'), 'Testar de novo');
+        testBtn.replaceChildren(ico('refresh'), t('Testar de novo'));
         // o botão desativado durante o teste perde o foco: no controle, ele voltava para a tela atrás da janela
         if (win && !win.el.contains(document.activeElement)) focusEl(testBtn);
       }
     },
-  }, ico('refresh'), 'Testar servidores');
+  }, ico('refresh'), t('Testar servidores'));
 
   render();
-  const win = modal(`Servidores · ${list.name}`, h('div',
-    h('p.muted', { style: { margin: '0 0 12px' } }, 'Endereços da mesma conta (mesmo usuário e senha). O primeiro é o que está em uso; se ele cair, o app usa o próximo.'),
+  const win = modal(t('Servidores · {name}', { name: list.name }), h('div',
+    h('p.muted', { style: { margin: '0 0 12px' } }, t('Endereços da mesma conta (mesmo usuário e senha). O primeiro é o que está em uso; se ele cair, o app usa o próximo.')),
     err, rowsBox, addBox,
     h('div.row.servers-acts', { style: { gap: '8px', marginTop: '4px' } }, testBtn, addBtn)), { wide: true, onClose });
   // já abre testando: quem está funcionando aparece sem precisar clicar. Vindo de "Adicionar outro servidor" (telas de
@@ -474,7 +480,7 @@ export function fixLink(text) {
 
 // Nome de uma lista sem nome: o servidor dela (sem "www.").
 function linkName(url) {
-  try { return new URL(url).hostname.replace(/^www\./, '') || 'Minha lista'; } catch { return 'Minha lista'; }
+  try { return new URL(url).hostname.replace(/^www\./, '') || t('Minha lista'); } catch { return t('Minha lista'); }
 }
 
 // Nome automático que já existe em outra lista ganha um número ("servidor.com 2"), para dar para saber qual é qual.
@@ -509,16 +515,16 @@ function confirmServers(found, repeated = 0) {
     const paint = () => box.replaceChildren(...found.map((s) => h('button.server-pick' + (s === chosen ? '.on' : ''), {
       type: 'button',
       onclick: () => { chosen = s; paint(); },
-    }, h('span.server-dot'), h('span.server-host', short(s)), s === chosen ? h('span.badge', 'Principal') : h('span.faint', 'Reserva'))));
+    }, h('span.server-dot'), h('span.server-host', short(s)), s === chosen ? h('span.badge', t('Principal')) : h('span.faint', t('Reserva')))));
     paint();
     const finish = (v) => { if (done) return; done = true; m.close(); resolve(v); };
-    const m = modal('Servidores encontrados', [
-      h('p.muted', `Reconhecemos ${found.length} endereços da mesma conta. Escolha o principal; os outros ficam de reserva, e o app troca para eles se o principal cair.`),
-      repeated ? h('p.muted', `${plural(repeated, 'endereço repetido ficou', 'endereços repetidos ficaram')} de fora (o mesmo servidor escrito de outro jeito).`) : null,
+    const m = modal(t('Servidores encontrados'), [
+      h('p.muted', t('Reconhecemos {found} endereços da mesma conta. Escolha o principal; os outros ficam de reserva, e o app troca para eles se o principal cair.', { found: found.length })),
+      repeated ? h('p.muted', t('{0} de fora (o mesmo servidor escrito de outro jeito).', { 0: plural(repeated, t('endereço repetido ficou'), t('endereços repetidos ficaram')) })) : null,
       box,
       h('div.form-actions',
-        h('button.btn.ghost', { type: 'button', onclick: () => finish(null) }, 'Cancelar'),
-        h('button.btn.primary', { type: 'button', onclick: () => finish([chosen, ...found.filter((s) => s !== chosen)]) }, 'Usar estes servidores')),
+        h('button.btn.ghost', { type: 'button', onclick: () => finish(null) }, t('Cancelar')),
+        h('button.btn.primary', { type: 'button', onclick: () => finish([chosen, ...found.filter((s) => s !== chosen)]) }, t('Usar estes servidores'))),
     ], { onClose: () => finish(null) });
     if (TV.on) setTimeout(() => focusEl(m.el.querySelector('.server-pick.on')), 60);
   });
@@ -553,9 +559,9 @@ export function openListForm(existing, onSaved, onDelete, { onRefresh } = {}) {
   const listId = ex.id || uid(); // o mesmo id em novas tentativas, para não criar listas repetidas
 
   const err = h('div.error-box.hidden');
-  const name = h('input.input', { value: ex.name || '', placeholder: 'Ex.: Minha lista' });
-  const url = h('input.input', { value: ex.url || '', placeholder: 'http://.../lista.m3u' });
-  const server = h('input.input', { value: ex.server || '', placeholder: 'http://servidor.com:8080' });
+  const name = h('input.input', { value: ex.name || '', placeholder: t('Ex.: Minha lista') });
+  const url = h('input.input', { value: ex.url || '', placeholder: t('http://.../lista.m3u') });
+  const server = h('input.input', { value: ex.server || '', placeholder: t('http://servidor.com:8080') });
   // Reservas da mesma conta: a tela fica em Configurações > Servidores. Aqui só guarda o que veio junto
   // (vários endereços colados no Servidor, ou o campo do celular), e mantém os que a lista já tinha.
   const reserves = parseServers((ex.servers || []).join('\n'));
@@ -563,18 +569,18 @@ export function openListForm(existing, onSaved, onDelete, { onRefresh } = {}) {
   const serverLines = () => reserves.filter((s) => serverKey(s) !== serverKey(mainServer()));
   const user = h('input.input', { value: ex.username || '', autocomplete: 'off' });
   const pass = h('input.input', { value: ex.password || '', type: 'password', autocomplete: 'new-password' });
-  const showPass = h('button.icon-btn', { type: 'button', title: 'Mostrar senha', onclick: () => { pass.type = pass.type === 'password' ? 'text' : 'password'; } }, ico('eye'));
-  const epgUrl = h('input.input', { value: ex.epgUrl || '', placeholder: 'Opcional: http://.../guia.xml(.gz)' });
+  const showPass = h('button.icon-btn', { type: 'button', title: t('Mostrar senha'), onclick: () => { pass.type = pass.type === 'password' ? 'text' : 'password'; } }, ico('eye'));
+  const epgUrl = h('input.input', { value: ex.epgUrl || '', placeholder: t('Opcional: http://.../guia.xml(.gz)') });
   const tz = h('select.input');
-  for (let i = -12; i <= 12; i++) tz.append(h('option', { value: i, selected: Number(ex.tzOffset || 0) === i }, i === 0 ? 'Sem ajuste' : `${i > 0 ? '+' : ''}${i} h`));
+  for (let i = -12; i <= 12; i++) tz.append(h('option', { value: i, selected: Number(ex.tzOffset || 0) === i }, i === 0 ? t('Sem ajuste') : `${i > 0 ? '+' : ''}${i} h`));
   // .php: o get.php baixado do painel Xtream também é uma lista (o que vale é o conteúdo, conferido ao escolher)
   const fileInput = h('input', { type: 'file', accept: '.m3u,.m3u8,.txt,.php', style: { display: 'none' } });
   // só aparece quando o QR Code do celular estiver na tela
-  const phoneHint = h('div.hint.hidden', 'Pelo celular: escaneie o QR Code acima e escolha “Lista IPTVKZ”.');
+  const phoneHint = h('div.hint.hidden', t('Pelo celular: escaneie o QR Code acima e escolha “Lista IPTVKZ”.'));
   // Carregar lista: arquivo baixado pelo botão “Baixar lista” (aqui ou em outro aparelho)
   let loadFile = null;
   const loadInput = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' } });
-  const loadLabel = h('span.muted', 'Nenhum arquivo escolhido');
+  const loadLabel = h('span.muted', t('Nenhum arquivo escolhido'));
   // Confere o arquivo assim que é escolhido (um app, um vídeo ou uma página não viram lista): o erro aparece na hora,
   // antes de enviar. O servidor confere de novo ao receber.
   const pickError = (label, msg) => { label.textContent = msg; label.classList.add('err-text'); };
@@ -586,10 +592,10 @@ export function openListForm(existing, onSaved, onDelete, { onRefresh } = {}) {
     const f = loadFile;
     headOf(f).then((head) => {
       if (loadFile !== f) return;
-      if (!/^\s*\{/.test(head.replace(/^(\uFEFF|\u00EF\u00BB\u00BF)/, ''))) { loadFile = null; pickError(loadLabel, 'Esse arquivo não é uma lista baixada do IPTVKZ. O certo começa com “iptvkz-lista” e termina em .json.'); }
+      if (!/^\s*\{/.test(head.replace(/^(\uFEFF|\u00EF\u00BB\u00BF)/, ''))) { loadFile = null; pickError(loadLabel, t('Esse arquivo não é uma lista baixada do IPTVKZ. O certo começa com “iptvkz-lista” e termina em .json.')); }
     });
   });
-  const fileLabel = h('span.muted', ex.source === 'file' ? 'Arquivo já enviado. Escolha outro só se quiser trocar.' : nativeTvApp() ? '' : 'Nenhum arquivo escolhido');
+  const fileLabel = h('span.muted', ex.source === 'file' ? t('Arquivo já enviado. Escolha outro só se quiser trocar.') : nativeTvApp() ? '' : t('Nenhum arquivo escolhido'));
   fileInput.addEventListener('change', () => {
     pickedFile = fileInput.files[0] || null;
     if (!pickedFile) return;
@@ -608,7 +614,7 @@ export function openListForm(existing, onSaved, onDelete, { onRefresh } = {}) {
     const x = xtreamFromUrl(url.value);
     xtHint.classList.toggle('hidden', !x);
     if (x) {
-      xtHint.replaceChildren(h('span.muted', 'Esse link é de um servidor Xtream. Usar como Xtream traz filmes, séries e guia completos. '),
+      xtHint.replaceChildren(h('span.muted', t('Esse link é de um servidor Xtream. Usar como Xtream traz filmes, séries e guia completos. ')),
         h('button.btn.small', {
           type: 'button',
           onclick: () => {
@@ -617,7 +623,7 @@ export function openListForm(existing, onSaved, onDelete, { onRefresh } = {}) {
             pass.value = x.password;
             setTab('xtream');
           },
-        }, 'Usar como Xtream'));
+        }, t('Usar como Xtream')));
     }
   });
   // Vários links de uma vez (colados ou digitados): confirma os servidores numa janela e segue para o login.
@@ -630,7 +636,7 @@ export function openListForm(existing, onSaved, onDelete, { onRefresh } = {}) {
     // o mesmo endereço colado mais de uma vez: um só, sem janela
     if (many.length === 1 && info.repeated) {
       server.value = many[0];
-      toast(`${plural(info.repeated, 'endereço repetido ficou', 'endereços repetidos ficaram')} de fora`, 'info');
+      toast(t('{0} de fora', { 0: plural(info.repeated, t('endereço repetido ficou'), t('endereços repetidos ficaram')) }), 'info');
       paintReserves();
       return true;
     }
@@ -671,11 +677,11 @@ export function openListForm(existing, onSaved, onDelete, { onRefresh } = {}) {
 
   // Abaixo do Servidor: quantos de reserva vieram junto (some quando não há nenhum)
   const serverHint = h('div.hint');
-  const SERVER_TIP = 'Endereço com porta, como o provedor informou. Pode colar o link get.php inteiro, ou vários endereços de uma vez.';
+  const SERVER_TIP = t('Endereço com porta, como o provedor informou. Pode colar o link get.php inteiro, ou vários endereços de uma vez.');
   function paintReserves() {
     const extra = serverLines();
     serverHint.textContent = extra.length
-      ? `Mais ${extra.length} ${extra.length === 1 ? 'servidor' : 'servidores'} de reserva: ${extra.map((s) => s.replace(/^https?:\/\//, '')).join(', ')}.`
+      ? t('Mais {extra} {1} de reserva: {2}.', { extra: extra.length, 1: extra.length === 1 ? t('servidor') : t('servidores'), 2: extra.map((s) => s.replace(/^https?:\/\//, '')).join(', ') })
       : SERVER_TIP;
   }
   paintReserves();
@@ -690,7 +696,7 @@ export function openListForm(existing, onSaved, onDelete, { onRefresh } = {}) {
   const serversBtn = editServers ? h('button.btn', { type: 'button' }) : null;
   const paintServersBtn = () => {
     const n = 1 + serverLines().length;
-    serversBtn.replaceChildren(ico('server'), n > 1 ? `Ver e adicionar servidores (${n})` : 'Adicionar servidores');
+    serversBtn.replaceChildren(ico('server'), n > 1 ? t('Ver e adicionar servidores ({n})', { n }) : t('Adicionar servidores'));
   };
   if (editServers) {
     server.readOnly = true;
@@ -710,50 +716,50 @@ export function openListForm(existing, onSaved, onDelete, { onRefresh } = {}) {
   }
   const panes = {
     xtream: h('div',
-      editServers ? h('div.field', h('label', 'Servidor em uso'), h('div.row.server-row', server, serversBtn),
-        h('div.hint', 'Para ver quais servidores estão funcionando, trocar o em uso ou incluir mais, abra os servidores.'))
-        : h('div.field', h('label', 'Servidor'), server, serverHint),
-      h('div.row.cred-row', field('Usuário', user), h('div.field', h('label', 'Senha'), h('div.row', { style: { gap: '4px' } }, pass, showPass)))),
-    url: h('div', field('Link da lista (M3U/M3U8)', url), xtHint),
-    file: h('div', h('div.field', h('label', 'Arquivo da lista'),
+      editServers ? h('div.field', h('label', t('Servidor em uso')), h('div.row.server-row', server, serversBtn),
+        h('div.hint', t('Para ver quais servidores estão funcionando, trocar o em uso ou incluir mais, abra os servidores.')))
+        : h('div.field', h('label', t('Servidor')), server, serverHint),
+      h('div.row.cred-row', field(t('Usuário'), user), h('div.field', h('label', t('Senha')), h('div.row', { style: { gap: '4px' } }, pass, showPass)))),
+    url: h('div', field(t('Link da lista (M3U/M3U8)'), url), xtHint),
+    file: h('div', h('div.field', h('label', t('Arquivo da lista')),
       // os apps da TV (e o Android) não abrem seletor de arquivos: lá o arquivo vem pelo celular, no QR Code
-      nativeTvApp() ? fileLabel : h('div.row.file-row', h('button.btn', { type: 'button', onclick: () => fileInput.click() }, ico('upload'), 'Escolher arquivo'), fileLabel), fileInput,
-      nativeTvApp() ? h('div.hint', isPhoneDevice() ? OLD_APP : 'Este aparelho não abre arquivos: escaneie o QR Code acima com o celular e escolha “Arquivo M3U” por lá.') : null)),
-    load: h('div', h('div.field', h('label', 'Arquivo da lista baixada'),
+      nativeTvApp() ? fileLabel : h('div.row.file-row', h('button.btn', { type: 'button', onclick: () => fileInput.click() }, ico('upload'), t('Escolher arquivo')), fileLabel), fileInput,
+      nativeTvApp() ? h('div.hint', isPhoneDevice() ? OLD_APP : t('Este aparelho não abre arquivos: escaneie o QR Code acima com o celular e escolha “Arquivo M3U” por lá.')) : null)),
+    load: h('div', h('div.field', h('label', t('Arquivo da lista baixada')),
       // os apps da TV não abrem seletor de arquivos: lá o arquivo vem pelo celular
-      nativeTvApp() ? null : h('div.row.file-row', h('button.btn', { type: 'button', onclick: () => loadInput.click() }, ico('upload'), 'Escolher arquivo'), loadLabel), loadInput,
+      nativeTvApp() ? null : h('div.row.file-row', h('button.btn', { type: 'button', onclick: () => loadInput.click() }, ico('upload'), t('Escolher arquivo')), loadLabel), loadInput,
       phoneHint,
-      existing && nativeTvApp() ? h('div.hint', 'Nesta TV o arquivo chega pelo celular: em “Adicionar lista”, escaneie o QR Code e escolha “Lista IPTVKZ”.') : null,
+      existing && nativeTvApp() ? h('div.hint', t('Nesta TV o arquivo chega pelo celular: em “Adicionar lista”, escaneie o QR Code e escolha “Lista IPTVKZ”.')) : null,
       h('div.hint', existing
-        ? `O arquivo começa com “iptvkz-lista” e é gerado pelo botão “Baixar lista”. Ele substitui “${ex.name}” (dados, favoritos e histórico); as outras listas continuam.`
-        : 'O arquivo começa com “iptvkz-lista” e é gerado pelo botão “Baixar lista”. A lista entra com favoritos e histórico; as outras continuam.'))),
+        ? t('O arquivo começa com “iptvkz-lista” e é gerado pelo botão “Baixar lista”. Ele substitui “{name}” (dados, favoritos e histórico); as outras listas continuam.', { name: ex.name })
+        : t('O arquivo começa com “iptvkz-lista” e é gerado pelo botão “Baixar lista”. A lista entra com favoritos e histórico; as outras continuam.')))),
   };
   const tabBtns = {
-    xtream: h('button', { type: 'button', onclick: () => setTab('xtream') }, ico('server'), 'Xtream Codes'),
-    url: h('button', { type: 'button', onclick: () => setTab('url') }, ico('link'), 'Link M3U'),
-    file: h('button', { type: 'button', onclick: () => setTab('file') }, ico('file'), 'Arquivo M3U'),
+    xtream: h('button', { type: 'button', onclick: () => setTab('xtream') }, ico('server'), t('Xtream Codes')),
+    url: h('button', { type: 'button', onclick: () => setTab('url') }, ico('link'), t('Link M3U')),
+    file: h('button', { type: 'button', onclick: () => setTab('file') }, ico('file'), t('Arquivo M3U')),
   };
-  tabBtns.load = h('button', { type: 'button', onclick: () => setTab('load') }, ico('upload'), 'Lista IPTVKZ');
+  tabBtns.load = h('button', { type: 'button', onclick: () => setTab('load') }, ico('upload'), t('Lista IPTVKZ'));
   // Editar: a mesma edição pelo celular do menu da lista, numa aba (fora do celular, onde já se edita na tela)
   let phoneBox = null;
   if (existing && canPhoneEdit()) {
     phoneBox = phoneEditBox(ex, { onSaved, onRefresh, onDelete, onClosed: () => m.close() });
     panes.phone = phoneBox.el;
-    tabBtns.phone = h('button', { type: 'button', onclick: () => setTab('phone') }, ico('qr'), 'Pelo celular');
+    tabBtns.phone = h('button', { type: 'button', onclick: () => setTab('phone') }, ico('qr'), t('Pelo celular'));
   }
   const extras = h('div');
   const paneBox = h('div');
-  function setTab(t) {
-    tab = t;
-    for (const [k, b] of Object.entries(tabBtns)) b.classList.toggle('on', k === t);
-    paneBox.replaceChildren(panes[t]);
-    extras.classList.toggle('hidden', t === 'load' || t === 'phone');
-    saveBtn.textContent = t === 'load' ? 'Carregar lista' : existing ? 'Salvar e recarregar' : 'Adicionar lista';
+  function setTab(tb) {
+    tab = tb;
+    for (const [k, b] of Object.entries(tabBtns)) b.classList.toggle('on', k === tb);
+    paneBox.replaceChildren(panes[tb]);
+    extras.classList.toggle('hidden', tb === 'load' || tb === 'phone');
+    saveBtn.textContent = tb === 'load' ? t('Carregar lista') : existing ? t('Salvar e recarregar') : t('Adicionar lista');
     // pelo celular, cada “Salvar” do celular já vale: o botão daqui não tem o que salvar
-    saveBtn.classList.toggle('hidden', t === 'phone');
-    if (t === 'phone' && phoneBox) phoneBox.start();
+    saveBtn.classList.toggle('hidden', tb === 'phone');
+    if (tb === 'phone' && phoneBox) phoneBox.start();
   }
-  const saveBtn = h('button.btn.primary', { type: 'submit' }, existing ? 'Salvar e recarregar' : 'Adicionar lista');
+  const saveBtn = h('button.btn.primary', { type: 'submit' }, existing ? t('Salvar e recarregar') : t('Adicionar lista'));
   setTab(tab);
   // TV e PC: QR para mandar a lista pelo celular (no PC é opcional, dá para digitar). No celular não faz sentido.
   const touchOnly = isPhoneDevice();
@@ -765,7 +771,7 @@ export function openListForm(existing, onSaved, onDelete, { onRefresh } = {}) {
     if (list.source === 'file' && list.pairFile) {
       // arquivo .m3u mandado pelo celular: já está aqui, só falta salvar a lista
       pairFile = list.pairFile;
-      fileLabel.textContent = `Arquivo recebido do celular${list.size ? ` (${(list.size / 1048576).toFixed(1)} MB)` : ''}`;
+      fileLabel.textContent = t('Arquivo recebido do celular{0}', { 0: list.size ? ` (${(list.size / 1048576).toFixed(1)} MB)` : '' });
       setTab('file');
     } else if (x) { server.value = x.server; user.value = x.username; pass.value = x.password; setTab('xtream'); setServers(null, fromPhone); }
     else if (list.type === 'xtream') { setServers(fromPhone[0] || list.server, fromPhone.slice(1)); user.value = list.username; pass.value = list.password; setTab('xtream'); }
@@ -780,24 +786,24 @@ export function openListForm(existing, onSaved, onDelete, { onRefresh } = {}) {
     paneBox,
     extras,
     // vale em todas as plataformas: no navegador da TV usando o PC, o "aparelho" é o computador
-    h('p.faint', { style: { fontSize: '12px', margin: '0 0 8px' } }, 'Os dados da lista ficam guardados só no aparelho onde o IPTVKZ está instalado.'),
+    h('p.faint', { style: { fontSize: '12px', margin: '0 0 8px' } }, t('Os dados da lista ficam guardados só no aparelho onde o IPTVKZ está instalado.')),
     h('div.form-actions',
       existing && onDelete ? h('button.btn.danger', {
         type: 'button',
         style: { marginRight: 'auto' },
         onclick: async () => {
-          if (!await confirmDialog('Excluir lista', `Excluir “${ex.name}”? Favoritos e progresso dessa lista também serão apagados.`, 'Excluir', true)) return;
+          if (!await confirmDialog(t('Excluir lista'), t('Excluir “{name}”? Favoritos e progresso dessa lista também serão apagados.', { name: ex.name }), t('Excluir'), true)) return;
           m.close();
           onDelete(ex.id);
         },
-      }, ico('trash'), 'Excluir lista') : null,
-      h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, 'Cancelar'), saveBtn));
+      }, ico('trash'), t('Excluir lista')) : null,
+      h('button.btn.ghost', { type: 'button', onclick: () => m.close() }, t('Cancelar')), saveBtn));
 
-  extras.append(field('Nome', name),
+  extras.append(field(t('Nome'), name),
     h('details', { style: { margin: '4px 0 12px' } },
-      h('summary.muted', { style: { cursor: 'pointer', marginBottom: '12px' } }, 'Guia de programação (EPG)'),
-      field('URL do guia (XMLTV)', epgUrl, 'Deixe vazio para usar o guia que vem com a lista, se houver.'),
-      field('Corrigir horário do guia', tz, 'Use se a programação aparecer adiantada ou atrasada.')));
+      h('summary.muted', { style: { cursor: 'pointer', marginBottom: '12px' } }, t('Guia de programação (EPG)')),
+      field(t('URL do guia (XMLTV)'), epgUrl, t('Deixe vazio para usar o guia que vem com a lista, se houver.')),
+      field(t('Corrigir horário do guia'), tz, t('Use se a programação aparecer adiantada ou atrasada.'))));
 
   const showErr = (msg) => {
     err.textContent = msg;
@@ -808,7 +814,7 @@ export function openListForm(existing, onSaved, onDelete, { onRefresh } = {}) {
     e.preventDefault();
     showErr('');
     if (tab === 'load') {
-      if (!loadFile) return showErr(nativeTvApp() ? (isPhoneDevice() ? OLD_APP : 'Use o QR Code acima com o celular e escolha “Lista IPTVKZ”.') : 'Escolha o arquivo da lista baixada.');
+      if (!loadFile) return showErr(nativeTvApp() ? (isPhoneDevice() ? OLD_APP : t('Use o QR Code acima com o celular e escolha “Lista IPTVKZ”.')) : t('Escolha o arquivo da lista baixada.'));
       try {
         const body = await loadFile.text();
         const { summary } = await api('/api/list-import?dry=1', { method: 'POST', body });
@@ -817,7 +823,7 @@ export function openListForm(existing, onSaved, onDelete, { onRefresh } = {}) {
         const target = existing ? `?target=${encodeURIComponent(ex.id)}` : '';
         await confirmLoad(summary, () => api(`/api/list-import${target}`, { method: 'POST', body }), existing ? ex.name : null);
       } catch (e2) {
-        showErr(e2.message || String(e2));
+        showErr(tr(e2.message || String(e2)));
       }
       return;
     }
@@ -832,21 +838,21 @@ export function openListForm(existing, onSaved, onDelete, { onRefresh } = {}) {
     };
     if (tab === 'xtream') {
       Object.assign(list, { server: server.value.trim(), servers: serverLines(), username: user.value.trim(), password: pass.value });
-      if (!list.server || !list.username || !list.password) return showErr('Preencha servidor, usuário e senha.');
+      if (!list.server || !list.username || !list.password) return showErr(t('Preencha servidor, usuário e senha.'));
       if (!list.name) list.name = freeName(list.server.replace(/^https?:\/\//, '').split(/[:/]/)[0], list.id);
     } else if (tab === 'url') {
       list.url = fixLink(url.value);
       url.value = list.url;
-      if (!/^https?:\/\/[^/\s]+/i.test(list.url)) return showErr('Informe o link da lista, como http://servidor.com/lista.m3u');
+      if (!/^https?:\/\/[^/\s]+/i.test(list.url)) return showErr(t('Informe o link da lista, como http://servidor.com/lista.m3u'));
       // sem nome: o do servidor (com várias listas, "Minha lista" repetido não diz qual é qual)
       if (!list.name) list.name = freeName(linkName(list.url), list.id);
     } else {
-      if (!pickedFile && !pairFile && ex.source !== 'file') return showErr(nativeTvApp() ? (isPhoneDevice() ? OLD_APP : 'Escaneie o QR Code acima com o celular e mande o arquivo por “Arquivo M3U”.') : 'Escolha o arquivo .m3u da lista.');
-      if (!list.name) list.name = freeName('Minha lista', list.id);
+      if (!pickedFile && !pairFile && ex.source !== 'file') return showErr(nativeTvApp() ? (isPhoneDevice() ? OLD_APP : t('Escaneie o QR Code acima com o celular e mande o arquivo por “Arquivo M3U”.')) : t('Escolha o arquivo .m3u da lista.'));
+      if (!list.name) list.name = freeName(t('Minha lista'), list.id);
     }
 
     const dup = findDuplicate(list);
-    if (dup) return showErr(`Lista já adicionada: esta conta já está salva como “${dup.name}”.`);
+    if (dup) return showErr(t('Lista já adicionada: esta conta já está salva como “{name}”.', { name: dup.name }));
 
     saveBtn.disabled = true;
     saveBtn.replaceChildren(h('div.spinner.small'), 'Salvando...');
@@ -863,17 +869,17 @@ export function openListForm(existing, onSaved, onDelete, { onRefresh } = {}) {
       await saveNow('lists');
       // Salvou: fecha na hora e confirma. O carregamento (e eventual erro) aparece na tela principal.
       m.close();
-      toast(existing ? 'Lista atualizada' : 'Lista adicionada', 'ok');
+      toast(existing ? t('Lista atualizada') : t('Lista adicionada'), 'ok');
       onSaved(list);
       return;
     } catch (e2) {
-      showErr(e2.message || String(e2));
+      showErr(tr(e2.message || String(e2)));
       saveBtn.disabled = false;
-      saveBtn.replaceChildren(existing ? 'Salvar e recarregar' : 'Tentar de novo');
+      saveBtn.replaceChildren(existing ? t('Salvar e recarregar') : t('Tentar de novo'));
     }
   });
 
-  const m = modal(existing ? 'Editar lista' : 'Adicionar lista', form, { wide: true, onClose: () => { if (pairing) pairing.stop(); if (phoneBox) phoneBox.stop(); } });
+  const m = modal(existing ? t('Editar lista') : t('Adicionar lista'), form, { wide: true, onClose: () => { if (pairing) pairing.stop(); if (phoneBox) phoneBox.stop(); } });
   setTimeout(() => (tab === 'xtream' ? server : tab === 'url' ? url : name).focus(), 50);
   return m;
 }
@@ -881,7 +887,7 @@ export function openListForm(existing, onSaved, onDelete, { onRefresh } = {}) {
 export function welcomeView(onAdd) {
   return h('div.center-state.welcome',
     h('img.logo-big', { src: '/img/icon-256.webp', alt: '' }),
-    h('h2', 'Bem-vindo ao IPTVKZ'),
-    h('p', 'Adicione a sua lista para começar. Funciona com links M3U, arquivos .m3u e contas Xtream Codes.'),
-    h('button.btn.primary.big', { style: { marginTop: '10px' }, onclick: onAdd }, ico('plus'), 'Adicionar minha lista'));
+    h('h2', t('Bem-vindo ao IPTVKZ')),
+    h('p', t('Adicione a sua lista para começar. Funciona com links M3U, arquivos .m3u e contas Xtream Codes.')),
+    h('button.btn.primary.big', { style: { marginTop: '10px' }, onclick: onAdd }, ico('plus'), t('Adicionar minha lista')));
 }

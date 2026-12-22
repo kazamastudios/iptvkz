@@ -1,33 +1,34 @@
 // Histórico: o que está em andamento (onde parei) e o que já foi assistido.
+import { t } from '../core/i18n.js';
 import { h, ico, toast } from '../core/util.js';
 import { watchHistory, clearHistoryEntries } from '../core/store.js';
 import { TV, focusFirst } from '../tv/tv.js';
 import { posterCard, streamHero, wideCardFor, wireStream, rowControls } from './vod.js';
 import { viewMode } from '../core/viewmode.js';
 
-const FILTERS = [['all', 'Tudo'], ['movies', 'Filmes'], ['series', 'Séries']];
+const FILTERS = [['all', t('Tudo')], ['movies', t('Filmes')], ['series', t('Séries')]];
 
 export function historyView(params, ctx) {
-  ctx.setTitle('Histórico');
+  ctx.setTitle(t('Histórico'));
   return viewMode() === 'stream' ? historyStream(ctx) : historyClassic(ctx);
 }
 
 function emptyState() {
   return h('div.center-state', { style: { height: '55vh' } }, ico('history'),
-    h('h2', 'Nada por aqui ainda'), h('p', 'Os filmes e séries que você assistir aparecem aqui, com o ponto em que parou.'));
+    h('h2', t('Nada por aqui ainda')), h('p', t('Os filmes e séries que você assistir aparecem aqui, com o ponto em que parou.')));
 }
 
 // "Limpar" tira o bloco do histórico na hora; o aviso permite desfazer.
 function clearButton(title, entries, render) {
   return h('button.link-btn', {
-    title: `Tirar ${entries.length === 1 ? 'este item' : 'estes itens'} do histórico`,
+    title: t('Tirar {0} do histórico', { 0: entries.length === 1 ? t('este item') : t('estes itens') }),
     onclick: () => {
       const undo = clearHistoryEntries(entries);
       render();
       if (TV.on) setTimeout(() => focusFirst(), 30);
-      toast(`“${title}” limpo`, 'info', 6000, { label: 'Desfazer', fn: () => { undo(); render(); } });
+      toast(t('“{title}” limpo', { title }), 'info', 6000, { label: t('Desfazer'), fn: () => { undo(); render(); } });
     },
-  }, 'Limpar');
+  }, t('Limpar'));
 }
 
 function filterChips(chips, state, render) {
@@ -57,8 +58,8 @@ function historyClassic(ctx) {
   function render() {
     filterChips(chips, state, render);
     const { inProgress, done } = entriesFor(state);
-    const a = block('Em andamento', inProgress);
-    const b = block('Assistidos', done);
+    const a = block(t('Em andamento'), inProgress);
+    const b = block(t('Assistidos'), done);
     body.replaceChildren(a, b);
     if (!a && !b) body.replaceChildren(emptyState());
   }
@@ -92,8 +93,8 @@ function historyStream(ctx) {
     const first = inProgress[0] || done[0];
     hero.el.hidden = !first;
     if (first) hero.show(first.item, first.section, true);
-    const a = shelf('Em andamento', inProgress);
-    const b = shelf('Assistidos', done);
+    const a = shelf(t('Em andamento'), inProgress);
+    const b = shelf(t('Assistidos'), done);
     body.replaceChildren(a, b);
     if (!a && !b) body.replaceChildren(emptyState());
   }

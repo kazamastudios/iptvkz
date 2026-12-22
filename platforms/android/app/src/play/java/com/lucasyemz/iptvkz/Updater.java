@@ -64,10 +64,10 @@ final class Updater {
     private void offer(AppUpdateManager manager, AppUpdateInfo info) {
         if (activity.isFinishing()) return;
         new AlertDialog.Builder(activity)
-                .setTitle("Nova versão do IPTVKZ")
-                .setMessage("Há uma versão nova na Google Play. Deseja atualizar agora?")
-                .setPositiveButton("Atualizar", (d, w) -> update(manager, info))
-                .setNegativeButton("Depois", (d, w) -> postponed = info.availableVersionCode())
+                .setTitle(R.string.update_title)
+                .setMessage(R.string.update_play_message)
+                .setPositiveButton(R.string.update_now, (d, w) -> update(manager, info))
+                .setNegativeButton(R.string.update_later, (d, w) -> postponed = info.availableVersionCode())
                 .show();
     }
 

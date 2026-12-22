@@ -1,4 +1,5 @@
 // Legendas: leitura de .srt/.vtt (UTF-8 ou Windows-1252) e busca de falas por tempo.
+import { t } from '../core/i18n.js';
 
 export async function readSubFile(file) {
   const buf = await file.arrayBuffer();
@@ -9,7 +10,7 @@ export async function readSubFile(file) {
     text = new TextDecoder('windows-1252').decode(buf);
   }
   const cues = parseSubs(text);
-  if (!cues.length) throw new Error('Não encontrei falas nesse arquivo de legenda.');
+  if (!cues.length) throw new Error(t('Não encontrei falas nesse arquivo de legenda.'));
   return cues;
 }
 

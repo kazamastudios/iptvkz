@@ -18,9 +18,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const installed = () => new Set(adb('shell', 'pm', 'list', 'packages', 'iptvkz').split(/\s+/).filter(Boolean).map((l) => l.replace('package:', '')));
 
-// Textos que a tela mostra quando o app abriu, e quando não conseguiu (abertura da interface ou nativa)
-const OK = /Li e aceito|Bem-vindo ao IPTVKZ|Adicionar minha lista/;
-const BAD = /Não foi possível abrir|Não foi possível iniciar|Ainda abrindo/;
+// Textos que a tela mostra quando o app abriu, e quando não conseguiu (abertura da interface ou nativa).
+// Em português e em inglês: o app segue o idioma do emulador.
+const OK = /Li e aceito|Bem-vindo ao IPTVKZ|Adicionar minha lista|I have read and accept|Welcome to IPTVKZ|Add my list/;
+const BAD = /Não foi possível abrir|Não foi possível iniciar|Ainda abrindo|Could not open|Couldn.{1,6}t start|Still opening/;
 
 function screenText() {
   adb('shell', 'uiautomator', 'dump', '/sdcard/iptvkz-ui.xml');

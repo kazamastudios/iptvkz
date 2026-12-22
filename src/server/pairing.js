@@ -1,6 +1,7 @@
 // Cadastro de lista pelo celular: a TV mostra um QR Code com uma chave de uso único, e o celular
 // abre este formulário direto na TV, pela rede de casa. Nada passa por serviços de fora.
 // A mesma página baixa uma lista no celular (com favoritos e histórico) e usa esse arquivo em outra TV.
+const i18n = require('./i18n');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -354,9 +355,9 @@ function readBody(req) {
   });
 }
 
-function sendList(res, s, listId) {
+function sendList(res, s, listId, lang) {
   const data = (!s.list || s.list === listId) && backup.build(listId);
-  if (!data) { res.writeHead(404, HEADERS); return res.end(EXPIRED); }
+  if (!data) { res.writeHead(404, HEADERS); return res.end(i18n.page(lang, EXPIRED)); }
   s.downloaded = true;
   res.writeHead(200, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -368,16 +369,16 @@ function sendList(res, s, listId) {
 }
 
 // Edição pelo celular: a página, os dados da lista, o teste de servidores e os pedidos (salvar, atualizar, excluir).
-function handleEdit(req, res, s, sub, json, token) {
+function handleEdit(req, res, s, sub, json, token, lang) {
   const list = store.getList(s.list);
-  if (!list) { res.writeHead(410, HEADERS); return res.end(EXPIRED); }
+  if (!list) { res.writeHead(410, HEADERS); return res.end(i18n.page(lang, EXPIRED)); }
   if (req.method === 'GET') {
     if (sub === 'dados') {
       const { name, type, source, server, servers, username, password, url, epgUrl } = list;
       return json(200, { name, type, source, server, servers: servers || [], username, password, url, epgUrl });
     }
     res.writeHead(200, HEADERS);
-    return res.end(page(EDIT_FORM, s, token));
+    return res.end(page(EDIT_FORM, s, token, lang));
   }
   if (req.method !== 'POST') { res.writeHead(405, HEADERS); return res.end(); }
   return readBody(req).then(async (text) => {
@@ -395,9 +396,9 @@ function handleEdit(req, res, s, sub, json, token) {
 }
 
 // Só vale com o pareamento ligado e de endereços da rede de casa (conferido por quem chama).
-// A página com a cor e a logo do app que abriu o QR Code
-function page(html, s, token) {
-  return html.replace('</head>', `<style>${s.look.css}</style></head>`).split('__LOGO__').join(`/pair/${token}/logo`);
+// A página com a cor e a logo do app que abriu o QR Code, no idioma do celular
+function page(html, s, token, lang) {
+  return i18n.page(lang, html.replace('</head>', `<style>${s.look.css}</style></head>`).split('__LOGO__').join(`/pair/${token}/logo`));
 }
 
 const WEB = process.env.IPTVKZ_WEB || path.join(__dirname, '..', 'web');
@@ -412,17 +413,22 @@ function sendLogo(res, s) {
 function handle(req, res, url) {
   const [token, sub = ''] = url.pathname.slice('/pair/'.length).split('/');
   const s = current(token);
+  const lang = i18n.langOf(req);
   if (!s || s.used) {
     res.writeHead(410, HEADERS);
-    return res.end(EXPIRED);
+    return res.end(i18n.page(lang, EXPIRED));
   }
-  const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
+  const json = (code, obj) => {
+    if (obj && obj.error) obj = { ...obj, error: i18n.tr(lang, obj.error) };
+    res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(obj));
+  };
   if (req.method === 'GET' && sub === 'logo') return sendLogo(res, s);
-  if (s.mode === 'edit') return handleEdit(req, res, s, sub, json, token);
+  if (s.mode === 'edit') return handleEdit(req, res, s, sub, json, token, lang);
   if (req.method === 'GET') {
-    if (sub === 'arquivo') return sendList(res, s, url.searchParams.get('lista'));
+    if (sub === 'arquivo') return sendList(res, s, url.searchParams.get('lista'), lang);
     res.writeHead(200, HEADERS);
-    return res.end(page(FORM, s, token));
+    return res.end(page(FORM, s, token, lang));
   }
   if (req.method !== 'POST') {
     res.writeHead(405, HEADERS);

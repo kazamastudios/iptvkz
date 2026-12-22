@@ -3,6 +3,7 @@
 // então o resto do player (controles, barra, menus, legendas) continua igual.
 // A página fica transparente só onde está o player: os pais dele perdem o fundo e o que estiver
 // por baixo dele na tela some enquanto o vídeo nativo toca.
+import { t } from '../core/i18n.js';
 
 const bridge = () => window.IPTVKZVideo;
 export const nativeVideoAvailable = () => !!(bridge() && bridge().open);
@@ -62,11 +63,11 @@ export class NativeVideo {
     def('volume', () => self.vol, (x) => { self.vol = Math.max(0, Math.min(1, +x)); self._applyVolume(); });
     def('muted', () => self.mute, (m) => { self.mute = !!m; self._applyVolume(); });
     def('textTracks', () => ({ length: 0 }));
-    def('audioTracks', () => self.audio.map((t) => ({
-      label: t.ch && !t.name ? `${t.ch > 2 ? `${t.ch - 1}.1` : 'Estéreo'}` : t.name,
-      language: t.lang,
-      get enabled() { return t.on; },
-      set enabled(on) { if (on && !t.on) { self.audio.forEach((a) => { a.on = a === t; }); bridge().track('audio', t.id); } },
+    def('audioTracks', () => self.audio.map((tk) => ({
+      label: tk.ch && !tk.name ? `${tk.ch > 2 ? `${tk.ch - 1}.1` : t('Estéreo')}` : tk.name,
+      language: tk.lang,
+      get enabled() { return tk.on; },
+      set enabled(on) { if (on && !tk.on) { self.audio.forEach((a) => { a.on = a === tk; }); bridge().track('audio', tk.id); } },
     })));
     fn('play', () => { st.p = false; bridge().play(); return Promise.resolve(); });
     fn('pause', () => { st.p = true; bridge().pause(); });

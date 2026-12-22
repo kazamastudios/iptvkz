@@ -1,5 +1,6 @@
 // Teclado na tela para o modo TV: funciona com setas/OK, ponteiro e números do controle,
 // sem depender do teclado do sistema (que nem toda TV abre para páginas da web).
+import { t } from '../core/i18n.js';
 import { h, isBack } from '../core/util.js';
 import { TV, move, DIRS, focusEl, lockInput, hasNativeKeyboard, startNativeInput, endNativeInput, nativeKeyboardOpen } from './tv.js';
 
@@ -33,7 +34,7 @@ export function openKeyboard(input) {
 
   const field = input.closest('.field');
   const labelEl = field && field.querySelector('label');
-  const title = (labelEl && labelEl.textContent) || input.getAttribute('aria-label') || (input.placeholder || 'Digite').replace(/\s*\(\s*\/\s*\)\s*$/, '');
+  const title = (labelEl && labelEl.textContent) || input.getAttribute('aria-label') || (input.placeholder || t('Digite')).replace(/\s*\(\s*\/\s*\)\s*$/, '');
   const shown = h('div.tvkb-value');
   const paint = () => {
     shown.textContent = isPassword && !reveal ? '•'.repeat(value.length) : value;
@@ -73,7 +74,7 @@ export function openKeyboard(input) {
 
   if (numeric) {
     for (const d of '123456789') grid.append(key(d, () => type(d)));
-    grid.append(key('Apagar', erase), key('0', () => type('0')), key('OK', finish, 'ok'));
+    grid.append(key(t('Apagar'), erase), key('0', () => type('0')), key('OK', finish, 'ok'));
   } else {
     for (const row of ROWS) {
       for (const ch of row) {
@@ -86,19 +87,19 @@ export function openKeyboard(input) {
       for (const b of letters) b.textContent = upper ? b.textContent.toUpperCase() : b.textContent.toLowerCase();
       shiftBtn.classList.toggle('on', upper);
     };
-    shiftBtn = key('Maiúsc.', () => { upper = !upper; refreshCase(); }, 'w2');
+    shiftBtn = key(t('Maiúsc.'), () => { upper = !upper; refreshCase(); }, 'w2');
     grid.append(
       shiftBtn,
-      key('Espaço', () => apply(value + ' '), isPassword ? 'w2' : 'w3'),
-      isPassword ? key('Mostrar', (e) => { reveal = !reveal; e.currentTarget.textContent = reveal ? 'Ocultar' : 'Mostrar'; paint(); }) : null,
-      key('Apagar', erase, 'w2'),
-      key('Limpar', () => apply('')),
+      key(t('Espaço'), () => apply(value + ' '), isPassword ? 'w2' : 'w3'),
+      isPassword ? key(t('Mostrar'), (e) => { reveal = !reveal; e.currentTarget.textContent = reveal ? t('Ocultar') : t('Mostrar'); paint(); }) : null,
+      key(t('Apagar'), erase, 'w2'),
+      key(t('Limpar'), () => apply('')),
       key('OK', finish, 'ok w2'),
     );
   }
 
   const root = h('div.tvkb', h('div.tvkb-panel',
-    h('div.tvkb-head', h('span.tvkb-title', title), h('span.tvkb-hint', 'Voltar fecha o teclado')),
+    h('div.tvkb-head', h('span.tvkb-title', title), h('span.tvkb-hint', t('Voltar fecha o teclado'))),
     shown,
     grid));
   document.getElementById('overlayRoot').append(root);
