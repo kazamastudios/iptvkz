@@ -927,6 +927,9 @@ export function serieView(params, ctx) {
 
   function renderVersions() {
     const labels = serieVersions || epVersionLabels();
+    // M3U: as versões só aparecem quando os episódios chegam. Antes disso não há o que conferir: trocar aqui jogava
+    // fora a versão que a pessoa estava vendo, e a série abria na primeira.
+    if (!labels.length) return d.versions.replaceChildren();
     if (!labels.includes(versionLabel)) versionLabel = labels[0];
     versionChips(d.versions, labels, versionLabel, async (l) => {
       versionLabel = l;
@@ -959,6 +962,8 @@ export function serieView(params, ctx) {
   function afterPlay() {
     const last = getProgress('s:' + serie.id);
     if (last) season = last.season;
+    // trocou de versão no menu do player: a página também passa a mostrar (e tocar) a versão que ficou
+    if (last && last.version) versionLabel = last.version;
     renderAll();
     if (TV.on && last) focusEl(epsEl.querySelector(`[data-ep="${CSS.escape(last.ep)}"]`), { center: true });
   }
