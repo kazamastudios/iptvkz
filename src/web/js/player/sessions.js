@@ -1,4 +1,5 @@
 // Limite de telas da conta: antes de tocar, pergunta o que fazer se a conta já estiver em uso.
+import { t } from '../core/i18n.js';
 import { h, ico, modal } from '../core/util.js';
 import { api, C, S } from '../core/store.js';
 import { TV, focusEl } from '../tv/tv.js';
@@ -20,21 +21,21 @@ export function deviceId() {
 
 // Nome o mais claro possível; o que o navegador não revela fica genérico.
 export function nameFromUA(ua, host, tv) {
-  if (/web0s|webos/i.test(ua)) return 'TV LG';
-  if (/tizen|samsungbrowser.*tv|smarttv.*samsung/i.test(ua)) return 'TV Samsung';
-  if (/aft[a-z]|silk/i.test(ua)) return 'Fire TV';
-  if (/android.*tv|googletv|bravia|crkey/i.test(ua)) return 'Android TV';
+  if (/web0s|webos/i.test(ua)) return t('TV LG');
+  if (/tizen|samsungbrowser.*tv|smarttv.*samsung/i.test(ua)) return t('TV Samsung');
+  if (/aft[a-z]|silk/i.test(ua)) return t('Fire TV');
+  if (/android.*tv|googletv|bravia|crkey/i.test(ua)) return t('Android TV');
   if (/iphone/i.test(ua)) return 'iPhone';
   if (/ipad/i.test(ua)) return 'iPad';
   const android = ua.match(/Android [\d.]+;\s*([^;)]+?)(?:\s+Build\/[^;)]*)?[;)]/i);
-  if (android) return android[1].trim() && android[1].trim() !== 'K' ? `Celular ${android[1].trim()}` : 'Celular Android';
-  if (/android/i.test(ua)) return 'Celular Android';
+  if (android) return android[1].trim() && android[1].trim() !== 'K' ? t('Celular {0}', { 0: android[1].trim() }) : t('Celular Android');
+  if (/android/i.test(ua)) return t('Celular Android');
   if (tv) return 'TV';
-  if (host) return `Computador ${host}`;
-  if (/macintosh/i.test(ua)) return 'Mac';
-  if (/windows/i.test(ua)) return 'PC Windows';
-  if (/linux/i.test(ua)) return 'PC Linux';
-  return 'outro aparelho';
+  if (host) return t('Computador {host}', { host });
+  if (/macintosh/i.test(ua)) return t('Mac');
+  if (/windows/i.test(ua)) return t('PC Windows');
+  if (/linux/i.test(ua)) return t('PC Linux');
+  return t('outro aparelho');
 }
 
 export function deviceName() {
@@ -87,7 +88,7 @@ export async function claimScreen() {
       resolve(v);
     };
     const choose = async (s, box) => {
-      box.replaceChildren(h('div.row', h('div.spinner.small'), h('span.muted', `Parando em ${s.name}...`)));
+      box.replaceChildren(h('div.row', h('div.spinner.small'), h('span.muted', t('Parando em {name}...', { name: s.name }))));
       await replaceScreen(s.device).catch(() => {});
       finish(true);
     };
@@ -95,17 +96,17 @@ export async function claimScreen() {
     if (others.length === 1) {
       const s = others[0];
       box.append(
-        h('p.muted', { style: { marginTop: 0 } }, s.title ? `Tocando agora: ${s.title}.` : 'Tem algo tocando por lá.', ' Sua conta permite 1 tela por vez.'.replace('1 tela', `${maxCons} ${maxCons === 1 ? 'tela' : 'telas'}`)),
+        h('p.muted', { style: { marginTop: 0 } }, s.title ? t('Tocando agora: {title}.', { title: s.title }) : t('Tem algo tocando por lá.'), t(' Sua conta permite 1 tela por vez.').replace('1 tela', `${maxCons} ${maxCons === 1 ? 'tela' : 'telas'}`)),
         h('div.form-actions',
-          h('button.btn.ghost', { onclick: () => finish(false) }, `Deixar em ${s.name}`),
-          h('button.btn.primary', { onclick: () => choose(s, box) }, ico('play'), 'Continuar aqui')));
+          h('button.btn.ghost', { onclick: () => finish(false) }, t('Deixar em {name}', { name: s.name })),
+          h('button.btn.primary', { onclick: () => choose(s, box) }, ico('play'), t('Continuar aqui'))));
     } else {
       box.append(
-        h('p.muted', { style: { marginTop: 0 } }, `Sua conta permite ${maxCons} telas e todas estão em uso. Escolha qual substituir:`),
+        h('p.muted', { style: { marginTop: 0 } }, t('Sua conta permite {maxCons} telas e todas estão em uso. Escolha qual substituir:', { maxCons })),
         h('div.screen-list', others.map((s) => h('button.screen-opt', { onclick: () => choose(s, box) }, ico('tv'), h('span', label(s))))),
-        h('div.form-actions', h('button.btn.ghost', { onclick: () => finish(false) }, 'Cancelar')));
+        h('div.form-actions', h('button.btn.ghost', { onclick: () => finish(false) }, t('Cancelar'))));
     }
-    const title = others.length === 1 ? `Parece que você está assistindo em ${others[0].name}. Deseja continuar aqui?` : 'Todas as telas estão em uso';
+    const title = others.length === 1 ? t('Parece que você está assistindo em {name}. Deseja continuar aqui?', { name: others[0].name }) : t('Todas as telas estão em uso');
     const m = modal(title, box, { onClose: () => finish(false) });
     if (TV.on) setTimeout(() => focusEl(box.querySelector('.btn.primary, .screen-opt')), 60);
   });

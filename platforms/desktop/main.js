@@ -3,6 +3,9 @@
 // deixa o app na bandeja do sistema para a TV continuar funcionando.
 const path = require('path');
 const { app, BrowserWindow, Menu, Tray, shell, nativeImage, dialog } = require('electron');
+const i18n = require('../../src/server/i18n');
+// idioma das janelas do sistema (erro, aviso da bandeja e menu): o do computador, como a interface no modo Automático
+const tx = (s, vars) => i18n.t(/^pt/i.test(app.getLocale() || '') ? 'pt' : 'en', s, vars);
 
 const BACKGROUND = process.argv.includes('--background');
 
@@ -65,7 +68,7 @@ function boot() {
       });
       baseUrl = `http://127.0.0.1:${port}`;
     } catch (err) {
-      dialog.showErrorBox(APP_NAME, 'Não foi possível iniciar o servidor interno: ' + err.message);
+      dialog.showErrorBox(APP_NAME, tx('Não foi possível iniciar o servidor interno: {0}', { 0: err.message }));
       app.quit();
       return;
     }
@@ -120,8 +123,8 @@ function showWindow() {
       if (tray && !trayHintShown && process.platform === 'win32') {
         trayHintShown = true;
         tray.displayBalloon({
-          title: 'IPTVKZ continua ligado',
-          content: 'O acesso pela rede está ligado, então o servidor segue rodando para a TV. Use o ícone na bandeja para abrir ou sair.',
+          title: tx('IPTVKZ continua ligado'),
+          content: tx('O acesso pela rede está ligado, então o servidor segue rodando para a TV. Use o ícone na bandeja para abrir ou sair.'),
           iconType: 'info',
         });
       }
@@ -140,9 +143,9 @@ function createTray() {
   tray = new Tray(img);
   tray.setToolTip(APP_NAME);
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Abrir IPTVKZ', click: () => showWindow() },
+    { label: tx('Abrir IPTVKZ'), click: () => showWindow() },
     { type: 'separator' },
-    { label: 'Sair', click: () => { quitting = true; app.quit(); } },
+    { label: tx('Sair'), click: () => { quitting = true; app.quit(); } },
   ]));
   tray.on('click', () => showWindow());
 }

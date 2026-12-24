@@ -1,4 +1,5 @@
 // Guia de programação: canais × horários, com a linha do "agora".
+import { t, tr } from '../core/i18n.js';
 import { h, ico, img, incremental, fmtClock } from '../core/util.js';
 import { C, visibleCats, visibleItems, favItems, catItems, fetchEpg, epgFor, epgState, resetEpgCache } from '../core/store.js';
 
@@ -11,7 +12,7 @@ const compactGuide = () => !document.documentElement.classList.contains('tv-wide
 export function guideView(params, ctx) {
   PX = compactGuide() ? 3 : 4;
   CHW = compactGuide() ? 76 : 210;
-  ctx.setTitle('Guia');
+  ctx.setTitle(t('Guia'));
   const cats = visibleCats('live');
   let cat = params.get('cat') || (favItems('live').length ? 'fav' : cats[0]?.id || 'all');
   const now0 = Date.now();
@@ -25,8 +26,8 @@ export function guideView(params, ctx) {
 
   const sel = h('select.input', { style: { width: '280px' } });
   const add = (id, name) => sel.append(h('option', { value: id, selected: id === cat }, name));
-  add('fav', 'Favoritos');
-  add('all', 'Todos os canais');
+  add('fav', t('Favoritos'));
+  add('all', t('Todos os canais'));
   for (const c of cats) add(c.id, `${c.name} (${c.count})`);
   sel.addEventListener('change', () => ctx.navigate(`#/guide?cat=${encodeURIComponent(sel.value)}`, { replace: true }));
 
@@ -35,7 +36,7 @@ export function guideView(params, ctx) {
   const table = h('div.g-table', { style: { width: CHW + width + 'px' } });
   scroll.append(table);
   const root = h('div.guide',
-    h('div.guide-bar', sel, h('button.btn.small', { onclick: () => scrollToNow(true) }, ico('clock'), 'Agora'), status),
+    h('div.guide-bar', sel, h('button.btn.small', { onclick: () => scrollToNow(true) }, ico('clock'), t('Agora')), status),
     scroll);
 
   // linha do tempo
@@ -67,7 +68,7 @@ export function guideView(params, ctx) {
     pop = h('div.popover',
       h('div.t', p[2]),
       h('div.h', `${ch.name} · ${fmtClock(p[0])} – ${fmtClock(p[1])}`),
-      h('p', p[3] || 'Sem descrição.'));
+      h('p', p[3] || t('Sem descrição.')));
     document.body.append(pop);
     const r = pop.getBoundingClientRect();
     pop.style.left = Math.min(x, innerWidth - r.width - 16) + 'px';
@@ -83,7 +84,7 @@ export function guideView(params, ctx) {
     const progs = epgFor(ch.id);
     box.replaceChildren();
     if (!progs || !progs.length) {
-      box.append(h('div.g-empty', epgState().status === 'loading' ? 'Carregando...' : 'Sem programação'));
+      box.append(h('div.g-empty', epgState().status === 'loading' ? 'Carregando...' : t('Sem programação')));
       return;
     }
     const now = Date.now();
@@ -123,17 +124,17 @@ export function guideView(params, ctx) {
 
   function showStatus(st) {
     const map = {
-      loading: 'Baixando o guia de programação... (listas grandes podem levar alguns minutos)',
-      refreshing: 'Atualizando o guia...',
-      none: 'Esta lista não tem guia. Adicione uma URL de EPG nas configurações da lista.',
-      error: 'Erro ao baixar o guia: ' + (st.message || ''),
+      loading: t('Baixando o guia de programação... (listas grandes podem levar alguns minutos)'),
+      refreshing: t('Atualizando o guia...'),
+      none: t('Esta lista não tem guia. Adicione uma URL de EPG nas configurações da lista.'),
+      error: t('Erro ao baixar o guia: ') + tr(st.message || ''),
     };
     status.textContent = map[st.status] || '';
   }
 
   const items = cat === 'fav' ? favItems('live') : cat === 'all' ? visibleItems('live') : catItems('live', cat);
   if (!items.length) {
-    table.append(h('div.empty', { style: { width: '600px' } }, cat === 'fav' ? 'Nenhum canal favorito. Escolha outra categoria.' : 'Nenhum canal.'));
+    table.append(h('div.empty', { style: { width: '600px' } }, cat === 'fav' ? t('Nenhum canal favorito. Escolha outra categoria.') : t('Nenhum canal.')));
   } else {
     inc = incremental(table, items, (ch) => {
       const box = h('div.g-progs', { style: { width: width + 'px' } });
