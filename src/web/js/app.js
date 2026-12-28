@@ -87,16 +87,28 @@ const ctx = {
   deleteList,
 };
 
+// Tela inicial (endereço vazio, ao abrir o app): Histórico se já houver algo assistido; senão Filmes (ou TV ao Vivo, se
+// a lista não tiver filmes). A lista chega por partes: enquanto faltam filmes ou séries, vale o histórico salvo. Com só
+// os filmes, um histórico de séries parecia vazio: abria em Filmes, e o menu marcava Histórico quando elas chegavam.
+let home = null; // { list, name }: a tela inicial já aberta; não muda sozinha enquanto a pessoa usa o app
+function homeName() {
+  const l = activeList();
+  if (home && l && home.list === l.id) return home.name;
+  let watched;
+  if (C() && sectionsLoaded(NEEDS.history)) {
+    const h = watchHistory();
+    watched = h.inProgress.length + h.done.length > 0;
+  } else {
+    const saved = (l && S.progress && S.progress[l.id]) || {};
+    watched = Object.keys(saved).some((k) => saved[k] && (saved[k].kind === 'movie' || saved[k].kind === 'serie-last'));
+  }
+  return watched ? 'history' : C() && !C().movies.items.length ? 'live' : 'movies';
+}
+
 function parseHash() {
   const raw = location.hash.replace(/^#\/?/, '');
   const [path, qs] = raw.split('?');
-  // Sem rota definida (ao abrir o app): começa no Histórico se já houver algo assistido.
-  let name = path;
-  if (!name) {
-    const h = C() ? watchHistory() : null;
-    // sem histórico abre em Filmes (ou TV ao Vivo, se a lista não tiver filmes)
-    name = h && h.inProgress.length + h.done.length ? 'history' : C() && !C().movies.items.length ? 'live' : 'movies';
-  }
+  const name = path || homeName();
   return { name, params: new URLSearchParams(qs || '') };
 }
 
@@ -604,6 +616,13 @@ function restoreFocus(mem, tries = 24) {
   else if (TV.on || KB.on) focusFirst();
 }
 
+// A tela trocou por baixo do foco: o cartão focado pode ter saído da página (ex.: abrir um canal ao vivo pelo
+// controle). Sair da página não dispara evento de foco, então a moldura vermelha e o destaque ficavam no lugar dele,
+// por cima do player. Aqui o destaque passa a seguir o foco de verdade (ou some, se não houver foco).
+function settleFocus() {
+  if (TV.on || KB.on) setTimeout(() => syncFocus(), 0);
+}
+
 function route() {
   const { name, params } = parseHash();
   rememberFocus();
@@ -642,7 +661,8 @@ function route() {
     return;
   }
 
-  if (current && current.name === name && current.update && current.update(params)) return;
+  if (!location.hash.replace(/^#\/?/, '').split('?')[0]) home = { list: activeList()?.id, name };
+  if (current && current.name === name && current.update && current.update(params)) return settleFocus();
   unmount();
   const make = routes[name] || routes.live;
   let res;
@@ -659,6 +679,7 @@ function route() {
   if (view.scrollTop) view.scrollTop = 0;
   if (TV.on) settleImages(350);
   view.replaceChildren(res.el);
+  settleFocus();
   paintListStatus(); // status das listas nos cartões de Configurações
   // voltando: a tela reaparece onde estava, em qualquer plataforma
   const mem = goingBack && focusMemory.get(location.hash);

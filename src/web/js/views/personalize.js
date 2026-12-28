@@ -96,12 +96,13 @@ export function personalizeSection() {
     // um pago escolhido antes (no Beta, por exemplo) e agora sem IPTVKZ+: avisa por que não está valendo
     const dropped = !plus && !isPreviewing() && Object.keys(cur).some((k) => String(cur[k]) !== String(saved[k]));
     let note;
-    if (plus) note = isBeta() ? 'Beta: todos os temas liberados para teste.' : 'Obrigado por apoiar o IPTVKZ!';
+    // tudo liberado para todos (premium.js): sem aviso; os outros casos ficam para se um dia houver item pago
+    if (plus) note = '';
     else if (isPreviewing()) note = `Prévia: o tema volta ao sair de Configurações. ${PAID}`;
     else if (dropped) note = `O tema escolhido antes é do IPTVKZ+ e não está valendo agora. ${PAID}`;
     else note = `${PAID} Escolha um para experimentar.`;
     sec.replaceChildren(
-      h('h3', 'Personalização ', h('span.plus-tag', 'IPTVKZ+')),
+      h('h3', 'Personalização'),
       h('p', 'Cor, fundo e capas do app. Vale só neste aparelho.'),
       h('div.pref-grid',
         h('div.pref', h('div.lbl', 'Cor de destaque'), h('div.sub', 'Botões, seleção e o foco do controle.'),
@@ -109,7 +110,7 @@ export function personalizeSection() {
         h('div.pref', h('div.lbl', 'Fundo'), h('div.sub', 'Preto é bom para telas OLED. No Claro, o menu e o player continuam escuros.'),
           h('div.swatches', { role: 'group', 'aria-label': 'Fundo' }, ...BACKGROUNDS.map((b) => swatch('bg', b, plus, cur)))),
         coverCard(plus, cur, render)),
-      h('p.faint.plus-note' + (plus ? '' : '.locked'), { role: 'status' }, plus ? null : ico('lock'), note));
+      note ? h('p.faint.plus-note' + (plus ? '' : '.locked'), { role: 'status' }, plus ? null : ico('lock'), note) : null);
     if (refocus) {
       // a tela é redesenhada: o foco do controle volta para a opção escolhida
       const el = sec.querySelector(`[data-theme="${refocus}"]`) || sec.querySelector('.swatch.on');

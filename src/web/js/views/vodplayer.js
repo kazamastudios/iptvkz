@@ -32,7 +32,7 @@ function open({ title, versions, version, startAt, duration, onTime, next, onNex
   const close = (silent) => {
     if (state.closed) return;
     state.closed = true;
-    player.destroy();
+    player.destroy({ keepFs: silent }); // silent: o próximo episódio (ou outra versão) entra no lugar
     el.remove();
     document.documentElement.classList.remove('player-open');
     if (active && active.el === el) active = null;

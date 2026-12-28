@@ -76,6 +76,8 @@ async function sourceRefused(src) {
 // Quanto esperar pelo primeiro quadro de cada tentativa (a TV demora mais para abrir o decodificador).
 const START_TIMEOUT = 20000;
 const START_TIMEOUT_TV = 25000;
+// Controles com o foco num botão (controle remoto, teclado): somem depois disso sem nenhuma tecla.
+const FOCUS_IDLE = 8000;
 // Internet que demora mais que isso num pedido pequeno é lenta de verdade (mesmo limite da bolinha do topo, em app.js).
 const SLOW_NET_MS = 1500;
 
@@ -119,6 +121,9 @@ function videoOrientation(want) {
   }
 }
 
+// Botão Girar (imagem e posição da tela) e tecla R desligados para o lançamento (pedido do Lucas, 13/12/2026: não
+// estava funcionando bem). No celular a tela segue o vídeo sozinha (_orient). Para religar: true.
+const ROTATE_ENABLED = false;
 // Girar a imagem (vídeo gravado deitado, ou para ver de outro jeito)
 const ROTATIONS = [[0, 'Normal'], [90, '90° para a direita'], [180, 'De cabeça para baixo'], [270, '90° para a esquerda']];
 // Tela do celular no vídeo: automática segue o formato do vídeo (vertical em pé, horizontal deitada)
@@ -182,7 +187,7 @@ export class Player {
       this.video.muted = this.video.volume === 0;
     });
     this.btnFs = this._btn('fullscreen', 'Tela cheia (F)', () => this.toggleFullscreen());
-    this.btnGear = this._btn('audioLang', 'Versão, áudio e qualidade', (e) => {
+    this.btnGear = this._btn('audioLang', ROTATE_ENABLED ? 'Versão, áudio e qualidade' : 'Versão, áudio, qualidade e tamanho da imagem', (e) => {
       e.stopPropagation();
       this.toggleMenu('settings');
     });
@@ -237,7 +242,7 @@ export class Player {
     // Tela cheia: no ao vivo (no PC ele toca numa janela ao lado da lista) e nos filmes e séries onde o player só
     // ocupa a janela (PC, navegador). Na TV e no app Android os filmes já abrem na tela toda: lá o botão não aparece.
     const fsBtn = o.live ? !liveTv : !TV.on && !window.IPTVKZAndroid;
-    this.prow = h('div.prow', left, h('div.grow'), this.btnNext, this.btnRot, !CAST_ENABLED || onRealTv() ? null : this.btnCast, TV.on || isTouch() ? null : this.btnPip, fsBtn ? this.btnFs : null);
+    this.prow = h('div.prow', left, h('div.grow'), this.btnNext, ROTATE_ENABLED ? this.btnRot : null, !CAST_ENABLED || onRealTv() ? null : this.btnCast, TV.on || isTouch() ? null : this.btnPip, fsBtn ? this.btnFs : null);
     this.bottom = h('div.pbottom', seek, this.prow);
 
     const top = [];
@@ -318,6 +323,7 @@ export class Player {
     on('seeking', () => { this._seekAt = Date.now(); });
     on('waiting', () => { this._spin(true); this._netStall(true); if (this.hadFrame) this.stalls = (this.stalls || 0) + 1; });
     on('playing', () => {
+      this._lastPlayingAt = Date.now();
       // tocou por um servidor reserva: avisa uma vez e os próximos vídeos desta sessão já começam por ele
       if (this.serverBase && !this.serverToast) {
         this.serverToast = true;
@@ -390,6 +396,8 @@ export class Player {
     this._onResize = () => { if (this.rot % 180) this._fitRotation(); };
     window.addEventListener('resize', this._onResize);
     document.addEventListener('fullscreenchange', this._onFs);
+    // aberto já em tela cheia (próximo episódio ou outra versão)
+    if (document.fullscreenElement) this._setIcon(this.btnFs, 'exitFs');
     this._onDocClick = (e) => {
       if (!this.menu.contains(e.target) && !this.btnGear.contains(e.target) && !this.btnAV.contains(e.target) && !this.btnCast.contains(e.target) && !this.btnRot.contains(e.target)) this.closeMenu();
     };
@@ -401,12 +409,29 @@ export class Player {
       this._scrubT = setTimeout(() => this._commitScrub(), 220);
     };
     document.addEventListener('keyup', this._onKeyUp);
-    // Home ou outro app na frente: grava o ponto na hora, a TV pode fechar o app depois
-    this._onHide = () => { if (document.hidden) { this._report(); flushSaves(); } };
+    // Home ou outro app na frente: grava o ponto na hora, a TV pode fechar o app depois.
+    // Tela bloqueada (ou outro app) com o vídeo tocando: o sistema pausa o vídeo, e em vários aparelhos (Android, TV
+    // MediaTek) o decodificador perde a imagem; ao continuar, só o som volta (tela preta). Na volta, se o vídeo estava
+    // tocando e o sistema o pausou, reabre do mesmo ponto (canal: ao vivo), com imagem. Se continuou tocando (PC com a
+    // janela minimizada), nada muda; se foi a pessoa que pausou, continua pausado.
+    this._onHide = () => {
+      if (document.hidden) {
+        this._report();
+        flushSaves();
+        // tocando até há pouco (o sistema pode ter pausado um instante antes de a página sumir), e não pela pessoa
+        this._playingAtHide = Date.now() - (this._lastPlayingAt || 0) < 2500 && Date.now() - (this._userPausedAt || 0) > 2500;
+      } else if (this._playingAtHide) {
+        this._playingAtHide = false;
+        this._afterHidden();
+      }
+    };
     document.addEventListener('visibilitychange', this._onHide);
 
     this._subTimer = setInterval(() => this._renderSubs(), 100);
-    this._perfTimer = setInterval(() => this._samplePerf(), 1000);
+    this._perfTimer = setInterval(() => {
+      if (!this.video.paused) this._lastPlayingAt = Date.now(); // para saber, ao esconder a tela, se estava tocando
+      this._samplePerf();
+    }, 1000);
     this._watchdog = setInterval(() => { this._checkStall(); this._checkImage(); this._checkSound(); }, 5000);
     this._showCtrl();
     debugSection('player', () => this._debugRows());
@@ -803,6 +828,17 @@ export class Player {
     if (TV.on) focusEl(go);
   }
 
+  // Voltou ao app com o vídeo pausado pelo sistema (ver _onHide): reabre do mesmo ponto, para a imagem voltar junto
+  // com o som. Erro na tela: fica como está (a pessoa decide).
+  _afterHidden() {
+    if (this.destroyed || !this.errorEl.classList.contains('hidden')) return;
+    if (!this.video.paused) return; // continuou tocando: imagem e som seguem
+    const t = this.video.currentTime;
+    if (!this.opts.live && t > 1) this.resumeAt = t;
+    this.attempts = 0;
+    this._start(this.currentUrl());
+  }
+
   // O WebView recusou o formato (ou toca sem som): continua do mesmo ponto no player nativo do Android.
   _toNative() {
     const t = this.video.currentTime;
@@ -1005,6 +1041,7 @@ export class Player {
       v.play().catch(() => {});
       this._flashPlay(true);
     } else {
+      this._userPausedAt = Date.now(); // pausa da pessoa: ao voltar ao app, não reabre sozinho (ver _onHide)
       v.pause();
       this._flashPlay(false);
     }
@@ -1060,6 +1097,10 @@ export class Player {
     this._showCtrl();
   }
 
+  // Filme e episódio: a página inteira fica em tela cheia (o player já ocupa a janela toda). Cada episódio ou versão abre
+  // um player novo, e o navegador só deixa entrar em tela cheia com um clique: presa ao player, ela se perdia na troca.
+  _fsEl() { return this.opts.live ? this.root : document.documentElement; }
+
   toggleFullscreen() {
     // app Android: a tela cheia é da própria página (a do WebView não é confiável), e no celular ela deita a tela
     if (this.exo || window.IPTVKZAndroid) {
@@ -1072,7 +1113,7 @@ export class Player {
     if (document.fullscreenElement) return document.exitFullscreen().catch(() => {});
     // iPhone: só o próprio vídeo entra em tela cheia
     if (!this.root.requestFullscreen) return this.video.webkitEnterFullscreen && this.video.webkitEnterFullscreen();
-    this.root.requestFullscreen().then(() => { this._orientNow = undefined; this._orient(); }).catch(() => {});
+    this._fsEl().requestFullscreen().then(() => { this._orientNow = undefined; this._orient(); }).catch(() => {});
   }
 
   // ---------- girar ----------
@@ -1118,12 +1159,17 @@ export class Player {
     this.root.style.setProperty('--rh', this.root.clientWidth + 'px');
   }
 
+  // Imagem inteira ou cobrindo a tela: no menu Girar ou, com ele desligado, no da engrenagem
+  _renderFill(m, opt, title) {
+    m.append(h('div.sep'), h('h4', title));
+    m.append(opt('Imagem inteira', !this.fill, () => { this.setFill(false); this._renderMenu(); }));
+    m.append(opt('Preencher a tela (corta as bordas)', this.fill, () => { this.setFill(true); this._renderMenu(); }));
+  }
+
   _renderRotate(m, opt) {
     m.append(h('h4', 'Girar'));
     for (const [deg, label] of ROTATIONS) m.append(opt(label, this.rot === deg, () => { this.setRotation(deg); this._renderMenu(); }));
-    m.append(h('div.sep'), h('h4', 'Tamanho'));
-    m.append(opt('Imagem inteira', !this.fill, () => { this.setFill(false); this._renderMenu(); }));
-    m.append(opt('Preencher a tela (corta as bordas)', this.fill, () => { this.setFill(true); this._renderMenu(); }));
+    this._renderFill(m, opt, 'Tamanho');
     if (!phoneScreen()) return;
     m.append(h('div.sep'), h('h4', 'Tela do celular'));
     for (const [mode, label] of SCREENS) {
@@ -1142,6 +1188,7 @@ export class Player {
   }
 
   _showCtrl() {
+    this._lastInput = Date.now();
     this.root.classList.add('ctrl-visible');
     this.root.classList.remove('hide-cursor');
     this._scheduleHide(TV.on && this.opts.live ? 5000 : 2800);
@@ -1165,8 +1212,11 @@ export class Player {
       // "Continuar de onde parou" ainda abrindo: a barra fica na tela mostrando o ponto salvo (o "playing" esconde depois)
       if (this.resumeHint && this.root.classList.contains('awaiting')) return;
       if (this._ctrlFocused()) {
-        // no ao vivo as setas trocam de canal: sem uso, o foco solta dos botões
-        if (!(TV.on && this.opts.live) && !release) return this._scheduleHide(ms);
+        // Foco do controle (ou teclado) num botão segura os controles enquanto a pessoa navega, mas não para sempre:
+        // sem nenhuma tecla por FOCUS_IDLE, o foco solta e eles somem (antes ficavam na tela o vídeo inteiro).
+        // No ao vivo as setas trocam de canal: sem uso, o foco solta logo.
+        const idle = Date.now() - (this._lastInput || 0);
+        if (!(TV.on && this.opts.live) && !release && idle < FOCUS_IDLE) return this._scheduleHide(Math.min(ms, FOCUS_IDLE - idle + 50));
         this.leaveControls();
       }
       this.root.classList.remove('ctrl-visible');
@@ -1646,6 +1696,7 @@ export class Player {
       }
     }
 
+    if (!ROTATE_ENABLED) this._renderFill(m, opt, 'Tamanho da imagem');
   }
 
   // FPS real e quadros perdidos, medidos a cada segundo enquanto o vídeo anda. Funciona igual no navegador e no
@@ -1833,7 +1884,7 @@ export class Player {
     if (k === ' ' || k === 'k' || k === 'K') { this.togglePlay(); return true; }
     if (k === 'f' || k === 'F') { this.toggleFullscreen(); return true; }
     if (k === 'm' || k === 'M') { this.toggleMute(); return true; }
-    if (k === 'r' || k === 'R') { this.setRotation(this.rot + 90); this._showCtrl(); return true; }
+    if (ROTATE_ENABLED && (k === 'r' || k === 'R')) { this.setRotation(this.rot + 90); this._showCtrl(); return true; }
     if (!this.opts.live && k === 'ArrowLeft') { this._showCtrl(); this._scrubKey(-1); return true; }
     if (!this.opts.live && k === 'ArrowRight') { this._showCtrl(); this._scrubKey(1); return true; }
     if (!this.opts.live && k === 'ArrowUp') { this.video.volume = Math.min(1, this.video.volume + 0.05); return true; }
@@ -1841,7 +1892,8 @@ export class Player {
     return false;
   }
 
-  destroy() {
+  // keepFs: outro player abre em seguida no lugar deste, e a tela cheia continua
+  destroy({ keepFs = false } = {}) {
     this._report();
     this.destroyed = true;
     videoOrientation(null);
@@ -1863,7 +1915,7 @@ export class Player {
     document.removeEventListener('visibilitychange', this._onHide);
     clearTimeout(this._scrubT);
     if (document.pictureInPictureElement === this.video) document.exitPictureInPicture().catch(() => {});
-    if (document.fullscreenElement === this.root) document.exitFullscreen().catch(() => {});
+    if (!keepFs && document.fullscreenElement && document.fullscreenElement === this._fsEl()) document.exitFullscreen().catch(() => {});
     if (this.preview) this.preview.destroy();
     clearInterval(this._beatT);
     endScreen();

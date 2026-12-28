@@ -1,6 +1,5 @@
 // Tema: cor de destaque, fundo e o jeito das capas (tamanho, cantos, o que aparece nelas). É por aparelho, como o visual (core/viewmode.js): fica no localStorage e não vai
-// para o servidor. As cores além do vermelho e os fundos Preto e Grafite são do IPTVKZ+ (core/premium.js): sem ele,
-// a pessoa experimenta em Configurações, e o tema volta ao sair de lá. O CSS dos temas está em css/app.css.
+// para o servidor. Tudo liberado para todos (core/premium.js: o app é grátis). O CSS dos temas está em css/app.css.
 import { hasPlus } from './premium.js';
 
 const KEY = 'iptvkz.theme';

@@ -1,0 +1,54 @@
+# Deixa as bibliotecas do Android (Maven) guardadas no cache do GitHub, para os builds não baixarem tudo do zero:
+# o Maven às vezes recusa os downloads (erro 429) e derruba um PR que não tem nada de errado.
+# Precisa rodar na main: o GitHub só compartilha entre PRs o cache criado nela, e nenhum outro build roda lá.
+# Os arquivos que este build gera são descartados. Não usa nenhuma chave.
+name: Cache do Gradle
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'platforms/android/**/*.gradle*'
+      - 'platforms/android/**/gradle-wrapper.properties'
+      - '.github/workflows/gradle-cache.yml'
+  pull_request: # só para conferir este arquivo quando ele muda
+    paths: ['.github/workflows/gradle-cache.yml']
+  schedule:
+    - cron: '0 6 */3 * *' # o GitHub apaga um cache sem uso por 7 dias; abrir já conta como uso
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gradle-cache-${{ github.ref }}
+
+jobs:
+  gradle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        id: java
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      # Já guardado: nada a fazer.
+      - name: Instalar NDK
+        if: steps.java.outputs.cache-hit != 'true'
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+
+      # Compila os dois canais, para guardar as bibliotecas do APK e do AAB.
+      - name: Baixar as bibliotecas dos dois canais
+        if: steps.java.outputs.cache-hit != 'true'
+        run: |
+          npm run android
+          cd platforms/android
+          ./gradlew --no-daemon bundlePlayRelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PLAY_BETA: '1'
