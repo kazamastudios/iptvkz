@@ -1,46 +1,47 @@
 // Tema: cor de destaque, fundo e o jeito das capas (tamanho, cantos, o que aparece nelas). É por aparelho, como o visual (core/viewmode.js): fica no localStorage e não vai
 // para o servidor. Tudo liberado para todos (core/premium.js: o app é grátis). O CSS dos temas está em css/app.css.
+import { t } from './i18n.js';
 import { hasPlus } from './premium.js';
 
 const KEY = 'iptvkz.theme';
 
 // color: amostra na tela de escolha (no Beta, o padrão "Vermelho" aparece âmbar, como o resto do Beta)
 export const ACCENTS = [
-  { id: 'red', label: 'Vermelho', color: '#ff2a2a', free: true },
-  { id: 'blue', label: 'Azul', color: '#3d8bff' },
-  { id: 'green', label: 'Verde', color: '#22c55e' },
-  { id: 'purple', label: 'Roxo', color: '#a970ff' },
-  { id: 'pink', label: 'Rosa', color: '#ff4fa3' },
-  { id: 'cyan', label: 'Ciano', color: '#22d3ee' },
+  { id: 'red', label: t('Vermelho'), color: '#ff2a2a', free: true },
+  { id: 'blue', label: t('Azul'), color: '#3d8bff' },
+  { id: 'green', label: t('Verde'), color: '#22c55e' },
+  { id: 'purple', label: t('Roxo'), color: '#a970ff' },
+  { id: 'pink', label: t('Rosa'), color: '#ff4fa3' },
+  { id: 'cyan', label: t('Ciano'), color: '#22d3ee' },
 ];
 
 export const BACKGROUNDS = [
-  { id: 'dark', label: 'Escuro', color: '#08080b', card: '#1a1a25', free: true },
-  { id: 'black', label: 'Preto', color: '#000000', card: '#121219', note: 'Bom para telas OLED' },
-  { id: 'graphite', label: 'Grafite', color: '#1a1b21', card: '#282a33' },
+  { id: 'dark', label: t('Escuro'), color: '#08080b', card: '#1a1a25', free: true },
+  { id: 'black', label: t('Preto'), color: '#000000', card: '#121219', note: t('Bom para telas OLED') },
+  { id: 'graphite', label: t('Grafite'), color: '#1a1b21', card: '#282a33' },
   // claro: o conteúdo fica claro; menu lateral, player e abertura continuam escuros (css/app.css)
-  { id: 'light', label: 'Claro', color: '#f3f3f7', card: '#ffffff', ink: '#15151d' },
+  { id: 'light', label: t('Claro'), color: '#f3f3f7', card: '#ffffff', ink: '#15151d' },
 ];
 
 // Capas do seu jeito (css/app.css: html[data-psize], [data-pradius], [data-phide])
 export const SIZES = [
-  { id: 's', label: 'Pequena' },
-  { id: 'm', label: 'Média', free: true },
-  { id: 'l', label: 'Grande' },
+  { id: 's', label: t('Pequena') },
+  { id: 'm', label: t('Média'), free: true },
+  { id: 'l', label: t('Grande') },
 ];
 export const RADII = [
-  { id: 'square', label: 'Retos' },
-  { id: 'round', label: 'Arredondados', free: true },
-  { id: 'soft', label: 'Bem redondos' },
+  { id: 'square', label: t('Retos') },
+  { id: 'round', label: t('Arredondados'), free: true },
+  { id: 'soft', label: t('Bem redondos') },
 ];
 // o que aparece sobre a capa (e o nome embaixo): a pessoa esconde o que não quer ver
 export const OVERLAYS = [
-  { id: 'tags', label: 'Dublado e Legendado' },
-  { id: 'rating', label: 'Nota' },
-  { id: 'year', label: 'Ano' },
-  { id: 'seen', label: 'Assistido e episódio' },
-  { id: 'bar', label: 'Barra de progresso' },
-  { id: 'name', label: 'Nome embaixo' },
+  { id: 'tags', label: t('Dublado e Legendado') },
+  { id: 'rating', label: t('Nota') },
+  { id: 'year', label: t('Ano') },
+  { id: 'seen', label: t('Assistido e episódio') },
+  { id: 'bar', label: t('Barra de progresso') },
+  { id: 'name', label: t('Nome embaixo') },
 ];
 
 const DEFAULT = { accent: 'red', bg: 'dark', size: 'm', radius: 'round', hide: [] };

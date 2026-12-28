@@ -1,4 +1,5 @@
 // Estado do app (salvo no servidor em data/) + catálogo da lista ativa + guia.
+import { t, versionName, locale } from './i18n.js';
 export const S = {
   lists: [],
   settings: {},
@@ -14,14 +15,14 @@ export const S = {
 export function buildLabel() {
   const b = S.build || {};
   const dev = b.channel !== 'producao';
-  const parts = [b.version ? `v${b.version}` : null, b.build >= 1e9 ? 'build local' : b.build ? `build ${b.build}` : b.source === 'codigo' ? 'código local' : null].filter(Boolean);
+  const parts = [b.version ? `v${b.version}` : null, b.build >= 1e9 ? 'build local' : b.build ? `build ${b.build}` : b.source === 'codigo' ? t('código local') : null].filter(Boolean);
   let when = '';
-  if (b.date) { try { when = new Date(b.date).toLocaleDateString('pt-BR'); } catch {} }
+  if (b.date) { try { when = new Date(b.date).toLocaleDateString(locale()); } catch {} }
   return {
     dev,
-    mode: dev ? 'Beta' : 'Produção',
+    mode: dev ? t('Beta') : t('Produção'),
     short: parts.join(' · '),
-    detail: [b.commit ? `commit ${b.commit}` : null, when ? `gerada em ${when}` : null].filter(Boolean).join(' · '),
+    detail: [b.commit ? `commit ${b.commit}` : null, when ? t('gerada em {when}', { when }) : null].filter(Boolean).join(' · '),
   };
 }
 
@@ -45,7 +46,7 @@ export async function api(path, opts = {}) {
   let data = null;
   const text = await res.text();
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
-  if (!res.ok) throw new Error((data && data.error) || `Erro ${res.status}`);
+  if (!res.ok) throw new Error((data && data.error) || t('Erro {status}', { status: res.status }));
   return data;
 }
 
@@ -105,11 +106,11 @@ function indexSection(sec) {
     if (!arr) byCat.set(it.cat, (arr = []));
     arr.push(it);
   }
-  const catName = new Map(sec.cats.map((c) => [c.id, c.name]));
+  const catName = new Map(sec.cats.map((c) => [c.id, c.name === 'Sem categoria' ? t('Sem categoria') : c.name]));
   // categorias referenciadas por itens mas ausentes da lista de categorias
   for (const id of byCat.keys()) if (!catName.has(id)) {
-    catName.set(id, 'Outros');
-    sec.cats.push({ id, name: 'Outros' });
+    catName.set(id, t('Outros'));
+    sec.cats.push({ id, name: t('Outros') });
   }
   return { ...sec, byId, byCat, catName };
 }
@@ -668,6 +669,7 @@ export function versionNames(versions) {
   for (const v of versions || []) {
     if (seen[out[v.label]] > 1 && out[v.label] !== v.label) out[v.label] = `${out[v.label]} (${v.label})`;
   }
+  for (const k in out) out[k] = versionName(out[k]);
   return out;
 }
 

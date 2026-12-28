@@ -24,6 +24,16 @@
         if (th.accent && th.accent !== 'red') document.documentElement.setAttribute('data-accent', th.accent);
         if (th.bg && th.bg !== 'dark') document.documentElement.setAttribute('data-bg', th.bg);
         if (/IPTVKZ-Android/.test(navigator.userAgent)) document.documentElement.className += ' app-android';
+        // idioma da abertura: o salvo em Configurações ou o do aparelho (a regra completa está em js/core/i18n.js)
+        var lg = localStorage.getItem('iptvkz.lang');
+        if (!lg) {
+          var ls = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']).join(',');
+          var zn = '';
+          try { zn = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e2) {}
+          lg = !ls || /(^|,)pt/i.test(ls) || /^(America\/(Sao_Paulo|Fortaleza|Recife|Bahia|Belem|Manaus|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Araguaina|Maceio|Santarem|Noronha|Eirunepe)|Brazil\/|Europe\/Lisbon|Atlantic\/(Azores|Madeira)|Africa\/(Luanda|Maputo))/.test(zn) ? 'pt' : 'en';
+        }
+        window.IPTVKZ_SPLASH = lg === 'en' ? { open: 'Opening', fail: 'Could not open: ', still: 'Still opening…', loading: 'Loading IPTVKZ' } : null;
+        if (lg === 'en') document.documentElement.lang = 'en-US';
         if (tv) {
           document.documentElement.className += ' tv';
           // mesmo zoom de js/tv.js (applyTv): sem isso a abertura mudava de tamanho quando o app carregava
@@ -48,6 +58,9 @@
     // do Chrome em vez de ficar em "Abrindo" para sempre. Some junto com a abertura quando o app inicia.
     (function () {
       var cv = (/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1] || '?';
+      var tx = window.IPTVKZ_SPLASH || { open: 'Abrindo', fail: 'Não foi possível abrir: ', still: 'Ainda abrindo…', loading: 'Carregando IPTVKZ' };
+      var sp = document.getElementById('splash');
+      if (sp && window.IPTVKZ_SPLASH) { sp.setAttribute('aria-label', tx.loading); sp.querySelector('.sp-msg').textContent = tx.open; }
       function say(t) {
         var s = document.getElementById('splash');
         if (!s || /out/.test(s.className) || s.getAttribute('data-leaving')) return;
@@ -58,13 +71,13 @@
         m.style.padding = '0 8vw';
       }
       window.addEventListener('error', function (e) {
-        if (e && e.message) say('Não foi possível abrir: ' + e.message);
+        if (e && e.message) say(tx.fail + e.message);
       });
       window.addEventListener('unhandledrejection', function (e) {
         var r = e && e.reason;
-        say('Não foi possível abrir: ' + ((r && r.message) || r));
+        say(tx.fail + ((r && r.message) || r));
       });
-      setTimeout(function () { say('Ainda abrindo…'); }, 25000);
+      setTimeout(function () { say(tx.still); }, 25000);
     })();
   </script>
   <div id="app">

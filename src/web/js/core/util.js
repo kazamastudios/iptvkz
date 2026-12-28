@@ -1,4 +1,5 @@
 // Helpers de DOM e formatação.
+import { t } from './i18n.js';
 import { icon } from './icons.js';
 import { TV, focusEl, navIdle } from '../tv/tv.js';
 
@@ -114,12 +115,12 @@ export function fmtClock(ts) {
 }
 
 export function fmtAgo(ts) {
-  if (!ts) return 'nunca';
+  if (!ts) return t('nunca');
   const s = Math.round((Date.now() - ts) / 1000);
-  if (s < 60) return 'agora mesmo';
-  if (s < 3600) return `há ${Math.round(s / 60)} min`;
-  if (s < 86400) return `há ${Math.round(s / 3600)} h`;
-  return `há ${Math.round(s / 86400)} dias`;
+  if (s < 60) return t('agora mesmo');
+  if (s < 3600) return t('há {0} min', { 0: Math.round(s / 60) });
+  if (s < 86400) return t('há {0} h', { 0: Math.round(s / 3600) });
+  return t('há {0} dias', { 0: Math.round(s / 86400) });
 }
 
 export function initials(name) {
@@ -408,7 +409,7 @@ export function modal(title, body, { wide = false, cls = '', onClose, locked = f
   const titleId = 'mt' + (++modalSeq);
   const box = h('div.modal' + (wide ? '.wide' : '') + (cls ? '.' + cls : ''),
     { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId },
-    h('div.modal-head', h('h2', { id: titleId }, title), locked ? null : h('button.icon-btn', { title: 'Fechar', onclick: () => close() }, ico('close'))),
+    h('div.modal-head', h('h2', { id: titleId }, title), locked ? null : h('button.icon-btn', { title: t('Fechar'), onclick: () => close() }, ico('close'))),
     h('div.modal-body', body));
   const back = h('div.modal-back', box);
   back.addEventListener('mousedown', (e) => {
@@ -450,7 +451,7 @@ export function modal(title, body, { wide = false, cls = '', onClose, locked = f
 }
 
 // Resolve true (ok), false (o outro botão) ou null (fechou sem escolher; para quem só testa "sim", é um não).
-export function confirmDialog(title, text, okLabel = 'Confirmar', danger = false, cancelLabel = 'Cancelar') {
+export function confirmDialog(title, text, okLabel = t('Confirmar'), danger = false, cancelLabel = t('Cancelar')) {
   return new Promise((resolve) => {
     let done = false;
     const finish = (v) => {

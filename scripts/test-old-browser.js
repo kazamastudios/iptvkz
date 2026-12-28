@@ -15,6 +15,8 @@ process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true';
 app.commandLine.appendSwitch('no-sandbox');
 app.commandLine.appendSwitch('disable-gpu');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// As verificações procuram textos em português; o idioma do app segue o do aparelho
+app.commandLine.appendSwitch('lang', 'pt-BR');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const failures = [];

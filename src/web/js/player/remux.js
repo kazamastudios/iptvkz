@@ -1,6 +1,7 @@
 // PC: vídeo com áudio que o navegador não toca (AC3, DTS...) passa pelo componente de vídeo do servidor
 // (FFmpeg reduzido, baixado uma vez), que copia a imagem e converte só o áudio. O <video> do app toca o resultado;
 // aqui ele ganha a duração real, a busca (que recomeça a conversão do ponto pedido) e a troca de faixa de áudio.
+import { t } from '../core/i18n.js';
 
 let status = null;
 
@@ -42,7 +43,7 @@ export const browserAudio = (codec) => /^(aac|mp3|mp2|opus|vorbis|flac)$/.test(c
 
 const OWN = ['currentTime', 'duration', 'buffered', 'audioTracks', 'webkitAudioDecodedByteCount'];
 const REAL = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
-const CODEC = { ac3: 'AC3', eac3: 'E-AC3', dts: 'DTS', truehd: 'TrueHD', aac: 'AAC', mp3: 'MP3', mp2: 'MP2', opus: 'Opus', flac: 'FLAC', vorbis: 'Vorbis' };
+const CODEC = { ac3: 'AC3', eac3: 'E-AC3', dts: 'DTS', truehd: 'TrueHD', aac: 'AAC', mp3: 'MP3', mp2: 'MP2', opus: t('Opus'), flac: 'FLAC', vorbis: t('Vorbis') };
 // vídeos antigos que o componente converte para H.264 (o resto passa sem mexer)
 const OLD_VIDEO = /^(mpeg4|msmpeg4v[123]|mpeg2video|mpeg1video|wmv[123]|vc1|h263|flv1|rv[1-4]0|theora|mjpeg)$/;
 
@@ -97,8 +98,8 @@ export class RemuxVideo {
     const a = this.info.audio[this.audio];
     const vc = this.info.video && this.info.video.codec;
     const name = { h264: 'H.264', hevc: 'H.265', av1: 'AV1', vp9: 'VP9', mpeg4: 'MPEG-4', mpeg2video: 'MPEG-2', mpeg1video: 'MPEG-1', vc1: 'VC-1' }[vc] || (vc || '').toUpperCase();
-    const video = OLD_VIDEO.test(vc || '') ? `vídeo ${name} convertido` : name;
-    return ['componente de vídeo do PC', video, a ? `áudio ${CODEC[a.codec] || a.codec.toUpperCase()} convertido` : ''].filter(Boolean).join(' · ');
+    const video = OLD_VIDEO.test(vc || '') ? t('vídeo {name} convertido', { name }) : name;
+    return [t('componente de vídeo do PC'), video, a ? t('áudio {0} convertido', { 0: CODEC[a.codec] || a.codec.toUpperCase() }) : ''].filter(Boolean).join(' · ');
   }
 
   close() {

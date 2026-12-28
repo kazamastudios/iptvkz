@@ -1,13 +1,14 @@
 // Configurações → Personalização: cor de destaque, fundo e o jeito das capas (IPTVKZ+). Sem o IPTVKZ+, um item pago é só experimentado:
 // aparece na hora e volta ao sair de Configurações (core/theme.js). PC: clique e hover; TV: setas e OK, com o mesmo
 // destaque do hover no foco; celular: toque. Trocar o tema só troca variáveis do CSS: nada anima.
+import { t } from '../core/i18n.js';
 import { h, ico } from '../core/util.js';
 import { TV, focusEl } from '../tv/tv.js';
 import { isBeta } from '../core/debug.js';
 import { hasPlus } from '../core/premium.js';
 import { ACCENTS, BACKGROUNDS, SIZES, RADII, OVERLAYS, isFree, currentTheme, savedTheme, setTheme, previewTheme, isPreviewing } from '../core/theme.js';
 
-const PAID = 'As outras cores, os fundos Preto, Grafite e Claro e as opções das capas fazem parte do IPTVKZ+, que chega em breve.';
+const PAID = t('As outras cores, os fundos Preto, Grafite e Claro e as opções das capas fazem parte do IPTVKZ+, que chega em breve.');
 
 // Escolha de uma opção: grátis ou com IPTVKZ+, salva; senão, só prévia.
 function choose(part, value, plus) {
@@ -21,9 +22,9 @@ function sampleCover() {
     h('div.thumb.cover.noimg', 'IPTVKZ',
       h('div.tags', h('span.badge', 'DUB')),
       h('span.badge.gold.rating', '★ 8.4'),
-      h('div.btags.over-bar', h('span.badge.year', '2024'), h('span.badge.sxe', 'T2:E5')),
+      h('div.btags.over-bar', h('span.badge.year', '2024'), h('span.badge.sxe', t('T{season}:E{num}', { season: 2, num: 5 }))),
       h('div.pbar', h('i', { style: { width: '42%' } }))),
-    h('div.pt', 'Título de exemplo'));
+    h('div.pt', t('Título de exemplo')));
 }
 
 // Cartão "Capas": tamanho, cantos e o que aparece na capa (botões que ligam e desligam).
@@ -51,13 +52,13 @@ function coverCard(plus, cur, render) {
     }, shown ? ico('check', 'chip-check') : null, o.label, plus ? null : lockIco());
   };
   return h('div.pref.cover-pref',
-    h('div.lbl', 'Capas'), h('div.sub', 'Filmes e séries: tamanho, cantos e o que aparece em cada capa.'),
+    h('div.lbl', t('Capas')), h('div.sub', t('Filmes e séries: tamanho, cantos e o que aparece em cada capa.')),
     h('div.cover-box',
       sampleCover(),
       h('div.cover-opts',
-        h('div.opt-lbl', 'Tamanho'), h('div.chips', { role: 'group', 'aria-label': 'Tamanho das capas' }, ...SIZES.map((x) => opt('size', x))),
-        h('div.opt-lbl', 'Cantos'), h('div.chips', { role: 'group', 'aria-label': 'Cantos das capas' }, ...RADII.map((x) => opt('radius', x))),
-        h('div.opt-lbl', 'Mostrar'), h('div.chips', { role: 'group', 'aria-label': 'O que aparece na capa' }, ...OVERLAYS.map(toggle)))));
+        h('div.opt-lbl', t('Tamanho')), h('div.chips', { role: 'group', 'aria-label': t('Tamanho das capas') }, ...SIZES.map((x) => opt('size', x))),
+        h('div.opt-lbl', t('Cantos')), h('div.chips', { role: 'group', 'aria-label': t('Cantos das capas') }, ...RADII.map((x) => opt('radius', x))),
+        h('div.opt-lbl', t('Mostrar')), h('div.chips', { role: 'group', 'aria-label': t('O que aparece na capa') }, ...OVERLAYS.map(toggle)))));
 }
 
 export function personalizeSection() {
@@ -68,7 +69,7 @@ export function personalizeSection() {
     const locked = !item.free && !plus;
     // no Beta, o padrão é âmbar (a cor do Beta), não vermelho
     const beta = part === 'accent' && item.id === 'red' && isBeta();
-    const label = beta ? 'Padrão' : item.label;
+    const label = beta ? t('Padrão') : item.label;
     const color = beta ? '#ffb547' : item.color;
     return h('button.swatch' + (part === 'bg' ? '.bg' : '') + (on ? '.on' : ''), {
       type: 'button',
@@ -98,17 +99,17 @@ export function personalizeSection() {
     let note;
     // tudo liberado para todos (premium.js): sem aviso; os outros casos ficam para se um dia houver item pago
     if (plus) note = '';
-    else if (isPreviewing()) note = `Prévia: o tema volta ao sair de Configurações. ${PAID}`;
-    else if (dropped) note = `O tema escolhido antes é do IPTVKZ+ e não está valendo agora. ${PAID}`;
-    else note = `${PAID} Escolha um para experimentar.`;
+    else if (isPreviewing()) note = t('Prévia: o tema volta ao sair de Configurações. {PAID}', { PAID });
+    else if (dropped) note = t('O tema escolhido antes é do IPTVKZ+ e não está valendo agora. {PAID}', { PAID });
+    else note = t('{PAID} Escolha um para experimentar.', { PAID });
     sec.replaceChildren(
-      h('h3', 'Personalização'),
-      h('p', 'Cor, fundo e capas do app. Vale só neste aparelho.'),
+      h('h3', t('Personalização')),
+      h('p', t('Cor, fundo e capas do app. Vale só neste aparelho.')),
       h('div.pref-grid',
-        h('div.pref', h('div.lbl', 'Cor de destaque'), h('div.sub', 'Botões, seleção e o foco do controle.'),
-          h('div.swatches', { role: 'group', 'aria-label': 'Cor de destaque' }, ...ACCENTS.map((a) => swatch('accent', a, plus, cur)))),
-        h('div.pref', h('div.lbl', 'Fundo'), h('div.sub', 'Preto é bom para telas OLED. No Claro, o menu e o player continuam escuros.'),
-          h('div.swatches', { role: 'group', 'aria-label': 'Fundo' }, ...BACKGROUNDS.map((b) => swatch('bg', b, plus, cur)))),
+        h('div.pref', h('div.lbl', t('Cor de destaque')), h('div.sub', t('Botões, seleção e o foco do controle.')),
+          h('div.swatches', { role: 'group', 'aria-label': t('Cor de destaque') }, ...ACCENTS.map((a) => swatch('accent', a, plus, cur)))),
+        h('div.pref', h('div.lbl', t('Fundo')), h('div.sub', t('Preto é bom para telas OLED. No Claro, o menu e o player continuam escuros.')),
+          h('div.swatches', { role: 'group', 'aria-label': t('Fundo') }, ...BACKGROUNDS.map((b) => swatch('bg', b, plus, cur)))),
         coverCard(plus, cur, render)),
       note ? h('p.faint.plus-note' + (plus ? '' : '.locked'), { role: 'status' }, plus ? null : ico('lock'), note) : null);
     if (refocus) {

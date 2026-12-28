@@ -1,5 +1,6 @@
 // Modo TV: interface maior e navegação pelas setas/OK/Voltar do controle remoto.
 // A escolha é por aparelho (localStorage), não vai para o servidor.
+import { t } from '../core/i18n.js';
 import { glideTo, glideTarget } from '../core/smoothscroll.js';
 import { ringTo } from './focusring.js';
 
@@ -186,7 +187,7 @@ export function initKeyDebug() {
 ${log.join(String.fromCharCode(10))}`;
     }, 0);
   }, true);
-  box.textContent = 'Aperte as setas do controle';
+  box.textContent = t('Aperte as setas do controle');
 }
 
 // A LG abre o teclado do sistema assim que um campo recebe foco. Somente leitura ela não abre;

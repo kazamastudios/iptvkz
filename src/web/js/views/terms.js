@@ -1,4 +1,5 @@
 // Termos de uso: aceite obrigatório na primeira vez (e quando a versão dos termos mudar).
+import { t, locale } from '../core/i18n.js';
 import { h, ico, modal, toast, SITE, openSite } from '../core/util.js';
 import { S, setSetting, saveNow } from '../core/store.js';
 import { focusEl, normKey, TV } from '../tv/tv.js';
@@ -8,13 +9,13 @@ export const TERMS_VERSION = 4;
 // Termos e política completos no site. Na TV não há navegador à mão: mostra só o endereço para ler no celular.
 function siteLinks() {
   const style = { margin: '0 0 4px', fontSize: '13px' };
-  if (TV.on) return h('p.muted', { style }, `Termos e política de privacidade completos em ${SITE}`);
+  if (TV.on) return h('p.muted', { style }, t('Termos e política de privacidade completos em {SITE}', { SITE }));
   // pelo openSite: no celular Android o link comum não abria nada (o WebView do app não sai para fora)
   const link = (page, label) => h('a', {
     href: `https://${SITE}/${page}`, target: '_blank', rel: 'noopener',
-    onclick: (e) => { e.preventDefault(); if (!openSite(`https://${SITE}/${page}`)) toast(`Abra no navegador: ${SITE}/${page}`, 'info', 6000); },
+    onclick: (e) => { e.preventDefault(); if (!openSite(`https://${SITE}/${page}`)) toast(t('Abra no navegador: {SITE}/{page}', { SITE, page }), 'info', 6000); },
   }, label);
-  return h('p.muted', { style }, 'Versão completa no site: ', link('termos.html', 'Termos de uso'), ' · ', link('privacidade.html', 'Política de privacidade'));
+  return h('p.muted', { style }, t('Versão completa no site: '), link('termos.html', t('Termos de uso')), ' · ', link('privacidade.html', t('Política de privacidade')));
 }
 
 let cache = null;
@@ -73,36 +74,36 @@ export async function ensureTerms() {
         m.close();
         resolve();
       },
-    }, ico('check'), 'Li e aceito');
+    }, ico('check'), t('Li e aceito'));
     const showTerms = () => {
       body.replaceChildren(
-        h('p.muted', { style: { marginTop: 0 } }, 'Antes de começar, leia e aceite os termos de uso.',
-          TV.on ? ' Para ler, suba até o texto: ↑ e ↓ rolam.' : ''),
+        h('p.muted', { style: { marginTop: 0 } }, t('Antes de começar, leia e aceite os termos de uso.'),
+          TV.on ? t(' Para ler, suba até o texto: ↑ e ↓ rolam.') : ''),
         renderTerms(text, () => focusEl(accept)),
         siteLinks(),
-        h('div.form-actions', h('button.btn.ghost', { onclick: refuse }, 'Recusar'), accept));
+        h('div.form-actions', h('button.btn.ghost', { onclick: refuse }, t('Recusar')), accept));
       if (TV.on) setTimeout(() => focusEl(accept), 50);
     };
     const refuse = () => {
       body.replaceChildren(
         h('div.center-state', { style: { height: 'auto', padding: '30px 10px' } },
           ico('alert'),
-          h('h2', { style: { fontSize: '20px' } }, 'É preciso aceitar os termos'),
-          h('p', 'O IPTVKZ só pode ser usado por quem concorda com os termos de uso. Você pode lê-los de novo e decidir.'),
-          h('button.btn', { onclick: showTerms }, 'Ler os termos de novo')));
+          h('h2', { style: { fontSize: '20px' } }, t('É preciso aceitar os termos')),
+          h('p', t('O IPTVKZ só pode ser usado por quem concorda com os termos de uso. Você pode lê-los de novo e decidir.')),
+          h('button.btn', { onclick: showTerms }, t('Ler os termos de novo'))));
       if (TV.on) setTimeout(() => focusEl(body.querySelector('button')), 50);
     };
-    const m = modal('Termos de uso', body, { wide: true, locked: true });
+    const m = modal(t('Termos de uso'), body, { wide: true, locked: true });
     showTerms();
   });
 }
 
 export async function showTermsDialog() {
   const text = await termsText();
-  const when = S.settings.termsAcceptedAt ? new Date(S.settings.termsAcceptedAt).toLocaleDateString('pt-BR') : null;
-  modal('Termos de uso', [
+  const when = S.settings.termsAcceptedAt ? new Date(S.settings.termsAcceptedAt).toLocaleDateString(locale()) : null;
+  modal(t('Termos de uso'), [
     renderTerms(text),
     siteLinks(),
-    when ? h('p.faint', { style: { margin: '12px 0 0', fontSize: '12px' } }, `Aceitos em ${when}.`) : null,
+    when ? h('p.faint', { style: { margin: '12px 0 0', fontSize: '12px' } }, t('Aceitos em {when}.', { when })) : null,
   ], { wide: true });
 }

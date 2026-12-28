@@ -1,10 +1,11 @@
 // Visualização escolhida (Clássica, Streaming...). É por aparelho, como o modo TV: quem prefere Streaming na TV
 // pode querer outra coisa no celular. Fica no localStorage e não vai para o servidor.
+import { t } from './i18n.js';
 const KEY = 'iptvkz.view';
 
 export const VIEW_MODES = [
-  { id: 'classic', label: 'Clássica', icon: 'viewGrid' },
-  { id: 'stream', label: 'Streaming', icon: 'viewStream' },
+  { id: 'classic', label: t('Clássica'), icon: 'viewGrid' },
+  { id: 'stream', label: t('Streaming'), icon: 'viewStream' },
 ];
 
 // Celular (tela estreita, fora da TV): só a Clássica. A Streaming não funcionava bem em tela pequena.

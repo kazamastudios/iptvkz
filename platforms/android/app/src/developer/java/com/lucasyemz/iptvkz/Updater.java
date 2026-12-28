@@ -118,21 +118,21 @@ final class Updater {
         if (bundle <= Bundles.newest(activity) || bundle <= Bundles.rejected(activity)) return;
         stage(bundle, download(m.getString("bundle"), m.getString("bundleSha256"), "bundle.zip", null));
         activity.runOnUiThread(() -> Toast.makeText(activity,
-                "Atualização pronta: vale na próxima vez que abrir o IPTVKZ", Toast.LENGTH_LONG).show());
+                R.string.update_ready, Toast.LENGTH_LONG).show());
     }
 
     private void offerApk(String name, String file, String sha) {
         if (activity.isFinishing()) return;
         new AlertDialog.Builder(activity)
-                .setTitle("Nova versão do IPTVKZ")
-                .setMessage("A versão " + name + " está disponível. Deseja atualizar agora?")
-                .setPositiveButton("Atualizar", (d, w) -> installApk(file, sha))
-                .setNegativeButton("Depois", null)
+                .setTitle(R.string.update_title)
+                .setMessage(activity.getString(R.string.update_apk_message, name))
+                .setPositiveButton(R.string.update_now, (d, w) -> installApk(file, sha))
+                .setNegativeButton(R.string.update_later, null)
                 .show();
     }
 
     private void installApk(String file, String sha) {
-        Toast.makeText(activity, "Baixando atualização…", Toast.LENGTH_LONG).show();
+        Toast.makeText(activity, R.string.update_downloading, Toast.LENGTH_LONG).show();
         new Thread(() -> {
             try {
                 File apk = download(file, sha, "IPTVKZ.apk", null);
@@ -144,7 +144,7 @@ final class Updater {
             } catch (Exception e) {
                 Log.w(TAG, "Falha ao baixar o APK", e);
                 activity.runOnUiThread(() -> Toast.makeText(activity,
-                        "Não foi possível baixar a atualização", Toast.LENGTH_LONG).show());
+                        R.string.update_failed, Toast.LENGTH_LONG).show());
             }
         }, "updater-apk").start();
     }

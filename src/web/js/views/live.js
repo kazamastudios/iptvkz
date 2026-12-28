@@ -1,4 +1,5 @@
 // TV ao Vivo: categorias + grade de canais; ao assistir, vídeo grande + lista lateral.
+import { t, locale } from '../core/i18n.js';
 import { h, ico, img, windowed, matcher, debounce, fmtClock, toast } from '../core/util.js';
 import { isPhone, catSelect } from '../core/catselect.js';
 import { starIcon } from '../core/icons.js';
@@ -9,10 +10,10 @@ import {
 import { Player } from '../player/player.js';
 import { TV, focusEl } from '../tv/tv.js';
 
-const SPECIAL = { all: 'Todos os canais', fav: 'Favoritos', recent: 'Recentes' };
+const SPECIAL = { all: t('Todos os canais'), fav: t('Favoritos'), recent: t('Recentes') };
 
 function catTitle(cat) {
-  return SPECIAL[cat] || C().live.catName.get(cat) || 'Canais';
+  return SPECIAL[cat] || C().live.catName.get(cat) || t('Canais');
 }
 
 function itemsFor(cat) {
@@ -40,10 +41,10 @@ export function liveView(params, ctx) {
   let epgRetry = null;
 
   const root = h('div.live');
-  const catFilter = h('input', { placeholder: 'Filtrar categorias' });
+  const catFilter = h('input', { placeholder: t('Filtrar categorias') });
   const catList = h('div.cat-list');
   // celular: seletor nativo de categoria e, ao lado, o Guia (a barra de baixo não tem o Guia)
-  const phoneBar = isPhone() ? h('div.cat-bar', catSelect(catList), h('a.btn.guide-link', { href: '#/guide', title: 'Guia de programação' }, ico('guide'), 'Guia')) : null;
+  const phoneBar = isPhone() ? h('div.cat-bar', catSelect(catList), h('a.btn.guide-link', { href: '#/guide', title: t('Guia de programação') }, ico('guide'), t('Guia'))) : null;
   const cats = h('div.cats' + (phoneBar ? '.has-select' : ''), phoneBar, h('label.filter', ico('search'), catFilter), catList);
   const channels = h('div.channels');
   root.append(cats, channels);
@@ -59,9 +60,9 @@ export function liveView(params, ctx) {
         icn ? ico(icn) : null, h('span.name', name), n != null ? h('span.n', n) : null);
     if (!catFilter.value) {
       catList.append(
-        btn('all', 'Todos os canais', visibleItems('live').length, 'tv'),
-        btn('fav', 'Favoritos', favItems('live').length, 'star'),
-        btn('recent', 'Recentes', recentItems('live').length, 'history'),
+        btn('all', t('Todos os canais'), visibleItems('live').length, 'tv'),
+        btn('fav', t('Favoritos'), favItems('live').length, 'star'),
+        btn('recent', t('Recentes'), recentItems('live').length, 'history'),
         h('div.cat-sep'),
       );
     }
@@ -94,7 +95,7 @@ export function liveView(params, ctx) {
     const now = h('div.now');
     const bar = h('div.bar.hidden', h('i'));
     const star = h('button.icon-btn', {
-      title: 'Favorito',
+      title: t('Favorito'),
       html: starIcon(isFav('live', ch.id)),
       onclick: (e) => {
         e.stopPropagation();
@@ -133,7 +134,7 @@ export function liveView(params, ctx) {
       const m = matcher(query);
       arr = arr.filter((c) => m(c.name));
     }
-    if (S.settings.liveSort === 'az') arr = [...arr].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }));
+    if (S.settings.liveSort === 'az') arr = [...arr].sort((a, b) => a.name.localeCompare(b.name, locale(), { numeric: true }));
     return arr;
   }
 
@@ -144,7 +145,7 @@ export function liveView(params, ctx) {
     cards.clear();
     inc && inc.destroy();
     list = filtered();
-    const localFilter = h('input', { placeholder: 'Filtrar nesta categoria', value: query });
+    const localFilter = h('input', { placeholder: t('Filtrar nesta categoria'), value: query });
     localFilter.addEventListener('input', debounce(() => {
       query = localFilter.value;
       fillGrid();
@@ -162,14 +163,14 @@ export function liveView(params, ctx) {
     channels.replaceChildren(
       h('div.ch-head', h('h2', catTitle(cat)), count,
         cat === 'recent' && list.length ? h('button.link-btn', {
-          title: 'Apagar o histórico de canais assistidos',
+          title: t('Apagar o histórico de canais assistidos'),
           onclick: () => {
             const undo = clearRecents('live');
             renderGrid();
             renderCats();
-            toast('Recentes limpos', 'info', 6000, { label: 'Desfazer', fn: () => { undo(); renderGrid(); renderCats(); } });
+            toast(t('Recentes limpos'), 'info', 6000, { label: t('Desfazer'), fn: () => { undo(); renderGrid(); renderCats(); } });
           },
-        }, 'Limpar') : null,
+        }, t('Limpar')) : null,
         h('div.grow'), h('label.filter', { style: { width: '260px' } }, ico('search'), localFilter), sortChip),
       scroll,
     );
@@ -179,17 +180,17 @@ export function liveView(params, ctx) {
       cards.clear();
       grid.replaceChildren();
       list = filtered();
-      count.textContent = `${list.length.toLocaleString('pt-BR')} canais`;
+      count.textContent = t('{0} canais', { 0: list.length.toLocaleString(locale()) });
       if (!list.length) {
         grid.append(h('div.empty', { style: { gridColumn: '1/-1' } },
-          cat === 'fav' ? 'Nenhum favorito ainda. Clique na ★ de um canal para adicionar.' : cat === 'recent' ? 'Nenhum canal assistido ainda.' : 'Nenhum canal encontrado.'));
+          cat === 'fav' ? t('Nenhum favorito ainda. Clique na ★ de um canal para adicionar.') : cat === 'recent' ? t('Nenhum canal assistido ainda.') : t('Nenhum canal encontrado.')));
         return;
       }
       // na TV, só o que cabe na tela e um pouco mais: montar 90 canais (logo e guia) de uma vez derrubava o FPS na troca de tela
       inc = windowed(grid, list, (ch) => channelCard(ch, false), { root: scroll, batch: TV.on ? 30 : 90, onBatch: loadEpgFor });
     }
     fillGrid();
-    ctx.setTitle('TV ao Vivo');
+    ctx.setTitle(t('TV ao Vivo'));
     if (TV.on && lastPlayed) {
       // voltando do canal: foco no cartão dele
       const idx = list.findIndex((c) => c.id === lastPlayed);
@@ -207,23 +208,23 @@ export function liveView(params, ctx) {
     cards.clear();
     inc && inc.destroy();
     const title = h('div.title');
-    const star = h('button.icon-btn', { title: 'Favorito' });
+    const star = h('button.icon-btn', { title: t('Favorito') });
     const box = h('div.player-box');
     const nowCard = h('div.epg-card');
     const nextCard = h('div.epg-card');
     const watch = h('div.watch',
       h('div.watch-top',
-        h('button.btn.small.ghost', { onclick: () => ctx.navigate(`#/live?cat=${encodeURIComponent(cat)}`) }, ico('back'), 'Canais'),
+        h('button.btn.small.ghost', { onclick: () => ctx.navigate(`#/live?cat=${encodeURIComponent(cat)}`) }, ico('back'), t('Canais')),
         title, star),
       box,
       h('div.epg-now', nowCard, nextCard),
-      TV.on ? h('div.hint', '▲▼ trocar canal  ·  ◀ lista de canais  ·  OK controles  ·  ▶ informações') : null);
+      TV.on ? h('div.hint', t('▲▼ trocar canal  ·  ◀ lista de canais  ·  OK controles  ·  ▶ informações')) : null);
 
     const sel = h('select.input');
     const addOpt = (id, name) => sel.append(h('option', { value: id, selected: id === cat }, name));
-    addOpt('all', 'Todos os canais');
-    addOpt('fav', 'Favoritos');
-    addOpt('recent', 'Recentes');
+    addOpt('all', t('Todos os canais'));
+    addOpt('fav', t('Favoritos'));
+    addOpt('recent', t('Recentes'));
     for (const c of visibleCats('live')) addOpt(c.id, `${c.name} (${c.count})`);
     sel.addEventListener('change', () => {
       cat = sel.value;
@@ -232,7 +233,7 @@ export function liveView(params, ctx) {
       fillSide();
       history.replaceState(null, '', `#/live?cat=${encodeURIComponent(cat)}&ch=${encodeURIComponent(playingId)}`);
     });
-    const sideFilter = h('input', { placeholder: 'Filtrar canais' });
+    const sideFilter = h('input', { placeholder: t('Filtrar canais') });
     sideFilter.addEventListener('input', debounce(() => { query = sideFilter.value; fillSide(); }, 150));
     const sideScroll = h('div.side-scroll');
     const side = h('div.side-list', h('div.head', sel, h('label.filter', ico('search'), sideFilter)), sideScroll);
@@ -249,13 +250,13 @@ export function liveView(params, ctx) {
       cards.clear();
       sideScroll.replaceChildren();
       list = filtered();
-      if (!list.length) sideScroll.append(h('div.empty', 'Nada aqui.'));
+      if (!list.length) sideScroll.append(h('div.empty', t('Nada aqui.')));
       sideInc = windowed(sideScroll, list, (ch) => channelCard(ch, true), { root: sideScroll, batch: TV.on ? 30 : 80, onBatch: loadEpgFor });
       scrollToPlaying();
     }
     watchEls.fillSide = fillSide;
     fillSide();
-    ctx.setTitle('TV ao Vivo');
+    ctx.setTitle(t('TV ao Vivo'));
   }
 
   // center: ao abrir o canal ou a gaveta, centraliza o que está tocando. Ao trocar de canal, a lista
@@ -300,11 +301,11 @@ export function liveView(params, ctx) {
         }
         if (p[3]) el.append(h('div.d', p[3]));
       } else {
-        el.append(h('div.d', st === 'loading' ? 'Carregando guia...' : st === 'none' ? 'Esta lista não tem guia de programação.' : 'Sem informação de programação.'));
+        el.append(h('div.d', st === 'loading' ? t('Carregando guia...') : st === 'none' ? t('Esta lista não tem guia de programação.') : t('Sem informação de programação.')));
       }
     };
-    card(watchEls.nowCard, 'Agora', now, true);
-    card(watchEls.nextCard, 'A seguir', next, false);
+    card(watchEls.nowCard, t('Agora'), now, true);
+    card(watchEls.nextCard, t('A seguir'), next, false);
   }
 
   function play(id) {

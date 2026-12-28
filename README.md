@@ -236,6 +236,7 @@ src/
     js/player/       player, prévia, legendas, limite de telas
     js/tv/           modo TV: foco, controle remoto, teclados
     js/views/        telas do app
+    js/i18n/         traduções (en.js); o texto em português é a chave
 platforms/
   desktop/           app de computador (Electron)
   webos/             app da TV LG
@@ -249,6 +250,10 @@ data/                listas e preferências ao rodar pelo código (fora do Git)
 ```
 
 O servidor local faz proxy dos streams (resolve CORS e links `http`), junta as listas num catálogo único e processa o guia. Ele aceita só o próprio aparelho e, se você ligar, aparelhos da sua rede de casa, sempre pelo IP ou pelo nome do aparelho na rede (sites abertos no navegador não conseguem usá-lo). As regras de organização estão no [`CLAUDE.md`](CLAUDE.md).
+
+### Traduções
+
+O app segue o idioma do aparelho (português no Brasil e em Portugal, inglês nos outros lugares) e pode ser trocado em Configurações > Idioma. Todo texto da interface passa por `t('texto em português')` (`src/web/js/core/i18n.js`), e cada idioma tem um dicionário em `src/web/js/i18n/<idioma>.js` com o português como chave e `{nome}` para os valores. O servidor local usa os mesmos dicionários na página do celular (pelo idioma do navegador). As mensagens nativas do Android ficam em `platforms/android/app/src/main/res/values*/strings.xml`. Texto novo sem tradução faz o `npm test` falhar (`scripts/test-i18n.js`).
 
 ## Apoie o projeto
 

@@ -1,4 +1,5 @@
 // Player de filmes/episódios em tela cheia na janela, com progresso e próximo episódio.
+import { t, tr } from '../core/i18n.js';
 import { h, toast } from '../core/util.js';
 import { Player } from '../player/player.js';
 import { setProgress, getProgress, setSetting, versionNames } from '../core/store.js';
@@ -96,7 +97,7 @@ export function playEpisode(serie, seasons, seasonNum, epId, { versionLabel, ser
   const { ep, season } = flat[idx];
   const version = ep.versions.find((v) => v.label === versionLabel) || ep.versions[0];
   const nxt = flat[idx + 1];
-  const label = (s, e) => `T${s}:E${e.num}`;
+  const label = (s, e) => t('T{season}:E{num}', { season: s, num: e.num });
   const title = `${cardName(serie)} · ${label(season, ep)} · ${ep.title}`;
 
   const more = { serieVersions, switchVersion, onClose };
@@ -114,9 +115,9 @@ export function playEpisode(serie, seasons, seasonNum, epId, { versionLabel, ser
     },
     next: nxt ? { title: `${label(nxt.season, nxt.ep)} · ${nxt.ep.title}` } : null,
     onNext: () => nxt && playEpisode(serie, seasons, nxt.season, nxt.ep.id, { ...more, versionLabel, fromStart: true }),
-    onVersion: async (lbl, t) => {
+    onVersion: async (lbl, pos) => {
       const d = getProgress(ep.id)?.d || 0;
-      setProgress(ep.id, { kind: 'ep', t, d });
+      setProgress(ep.id, { kind: 'ep', t: pos, d });
       if (!bySerie) {
         setSetting('versionPref', lbl);
         playEpisode(serie, seasons, season, ep.id, { ...more, versionLabel: lbl });
@@ -124,11 +125,11 @@ export function playEpisode(serie, seasons, seasonNum, epId, { versionLabel, ser
       }
       // outra série no servidor: o mesmo episódio (temporada e número) na lista da outra versão
       let other;
-      try { other = await switchVersion(lbl); } catch (e) { toast('Não foi possível abrir a versão: ' + e.message, 'error'); return; }
+      try { other = await switchVersion(lbl); } catch (e) { toast(t('Não foi possível abrir a versão: ') + tr(e.message), 'error'); return; }
       if (!active || active.el !== mine.el) return; // fechou o player enquanto carregava
       const same = (other.find((s) => s.num === season) || { eps: [] }).eps.find((e) => e.num === ep.num);
-      if (!same) { toast(`T${season}:E${ep.num} não existe em ${lbl}.`, 'error'); return; }
-      setProgress(same.id, { kind: 'ep', t, d });
+      if (!same) { toast(t('T{season}:E{num} não existe em {lbl}.', { season, num: ep.num, lbl }), 'error'); return; }
+      setProgress(same.id, { kind: 'ep', t: pos, d });
       playEpisode(serie, other, season, same.id, { ...more, versionLabel: lbl });
     },
     onClose,

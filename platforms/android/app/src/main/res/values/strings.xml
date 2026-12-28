@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos da parte nativa do app (abertura e atualização). Inglês é o padrão; values-pt tem o português.
+     O resto da interface é web e se traduz em src/web/js/i18n. -->
+<resources>
+    <string name="splash_opening">Opening</string>
+    <string name="splash_checking">Checking for updates</string>
+    <string name="splash_downloading">Downloading update %1$d%%</string>
+    <string name="splash_installing">Installing update</string>
+    <string name="start_failed">Couldn\'t start IPTVKZ. Close and open the app again.</string>
+    <string name="update_title">New IPTVKZ version</string>
+    <string name="update_play_message">There\'s a new version on Google Play. Update now?</string>
+    <string name="update_apk_message">Version %1$s is available. Update now?</string>
+    <string name="update_now">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_ready">Update ready: it applies the next time you open IPTVKZ</string>
+    <string name="update_downloading">Downloading update…</string>
+    <string name="update_failed">Couldn\'t download the update</string>
+</resources>

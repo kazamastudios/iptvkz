@@ -1,4 +1,5 @@
 // Diálogo de PIN (4 dígitos). Funciona com teclado, teclado numérico do controle e mouse.
+import { t } from '../core/i18n.js';
 import { h, modal } from '../core/util.js';
 import { TV, focusEl } from '../tv/tv.js';
 import { openKeyboard } from '../tv/tvkeyboard.js';
@@ -22,9 +23,9 @@ export function pinDialog({ title, text, confirm = false, check = null }) {
     const input = h('input.pin-input', {
       type: 'password', inputmode: 'numeric', maxlength: '4', autocomplete: 'off', 'aria-label': 'PIN',
     });
-    const ok = h('button.btn.primary', { type: 'submit' }, 'Confirmar');
+    const ok = h('button.btn.primary', { type: 'submit' }, t('Confirmar'));
     const form = h('form', msg, err, h('div', { style: { display: 'flex', justifyContent: 'center', margin: '8px 0 18px' } }, input),
-      h('div.form-actions', h('button.btn.ghost', { type: 'button', onclick: () => finish(null) }, 'Cancelar'), ok));
+      h('div.form-actions', h('button.btn.ghost', { type: 'button', onclick: () => finish(null) }, t('Cancelar')), ok));
     const showErr = (t) => { err.textContent = t; err.classList.toggle('hidden', !t); };
     input.addEventListener('input', () => {
       input.value = input.value.replace(/\D/g, '').slice(0, 4);
@@ -33,16 +34,16 @@ export function pinDialog({ title, text, confirm = false, check = null }) {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const pin = input.value;
-      if (!/^\d{4}$/.test(pin)) return showErr('O PIN tem 4 números.');
+      if (!/^\d{4}$/.test(pin)) return showErr(t('O PIN tem 4 números.'));
       if (check && !check(pin)) {
         input.value = '';
-        return showErr('PIN incorreto.');
+        return showErr(t('PIN incorreto.'));
       }
       if (confirm && first == null) {
         first = pin;
         input.value = '';
         showErr('');
-        msg.textContent = 'Digite o mesmo PIN de novo para confirmar.';
+        msg.textContent = t('Digite o mesmo PIN de novo para confirmar.');
         input.focus();
         return;
       }
@@ -50,7 +51,7 @@ export function pinDialog({ title, text, confirm = false, check = null }) {
         first = null;
         input.value = '';
         msg.textContent = text;
-        return showErr('Os PINs não batem. Comece de novo.');
+        return showErr(t('Os PINs não batem. Comece de novo.'));
       }
       finish(pin);
     });

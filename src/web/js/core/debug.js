@@ -2,6 +2,7 @@
 // tela, com o que importa ali. Cada parte do app registra uma seção (debugSection) que devolve linhas
 // [rótulo, valor, tom]; o tom pinta o número: verde bom, amarelo no limite, vermelho ruim.
 // Desligado, nada roda (nem o medidor de quadros da interface).
+import { t, locale } from './i18n.js';
 import { h } from './util.js';
 
 const KEY = 'iptvkz.debug';
@@ -42,18 +43,18 @@ function render() {
   let worst = 0;
   for (let i = 1; i < frames.length; i++) worst = Math.max(worst, frames[i] - frames[i - 1]);
   const fps = frames.length;
-  const nf = (n, d = 0) => n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const nf = (n, d = 0) => n.toLocaleString(locale(), { minimumFractionDigits: d, maximumFractionDigits: d });
   const rows = [
     // tela escondida (outro app na frente): o navegador para de desenhar, não é lentidão
-    document.hidden || !fps ? ['Interface', 'parada (tela escondida)'] : ['Interface', `${fps} fps`, tone(fps, 50, 30, true), `pior quadro ${nf(worst)} ms`, tone(worst, 34, 100)],
-    ['Travadas (10 s)', `${longTasks.length}`, tone(longTasks.length, 0, 3), longTasks.length ? `maior ${nf(Math.max(...longTasks.map((x) => x.ms)))} ms` : '', tone(longTasks.length ? Math.max(...longTasks.map((x) => x.ms)) : 0, 50, 200)],
+    document.hidden || !fps ? [t('Interface'), t('parada (tela escondida)')] : [t('Interface'), `${fps} fps`, tone(fps, 50, 30, true), t('pior quadro {0} ms', { 0: nf(worst) }), tone(worst, 34, 100)],
+    [t('Travadas (10 s)'), `${longTasks.length}`, tone(longTasks.length, 0, 3), longTasks.length ? `maior ${nf(Math.max(...longTasks.map((x) => x.ms)))} ms` : '', tone(longTasks.length ? Math.max(...longTasks.map((x) => x.ms)) : 0, 50, 200)],
   ];
   for (const fn of sections.values()) {
     try { rows.push(...(fn() || [])); } catch {}
   }
   const mem = performance.memory ? `${nf(performance.memory.usedJSHeapSize / 1048576)} MB` : '—';
   const memPct = performance.memory ? performance.memory.usedJSHeapSize / performance.memory.jsHeapSizeLimit : NaN;
-  rows.push(['Aparelho', `${innerWidth}×${innerHeight} · zoom ${document.documentElement.style.zoom || 1} · densidade ${devicePixelRatio || 1}`, '', `memória ${mem}`, tone(memPct, 0.5, 0.8)]);
+  rows.push([t('Aparelho'), `${innerWidth}×${innerHeight} · zoom ${document.documentElement.style.zoom || 1} · densidade ${devicePixelRatio || 1}`, '', t('memória {mem}', { mem }), tone(memPct, 0.5, 0.8)]);
   hud.classList.toggle('above-player', !!document.querySelector('.player'));
   hud.replaceChildren(...rows.map(([label, v1, t1, v2, t2]) => h('div',
     h('span.dbg-l', label), h('span' + (t1 ? '.dbg-' + t1 : ''), v1), v2 ? h('span' + (t2 ? '.dbg-' + t2 : ''), v2) : null)));
